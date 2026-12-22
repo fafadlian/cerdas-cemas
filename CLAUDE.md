@@ -13,6 +13,7 @@ copy Kahoot or any real show's branding.
 
 ## How a game runs
 - Host creates a room; friends join by code or QR with just a name.
+- Up to 10 players per room, including the host.
 - Questions show on every phone. A TV/laptop display is optional.
 - The host can play too, so never show the host answers early.
 - Default game: 5 trivia, 3 Kira-kira, 3 Suara Terbanyak, 3 trivia,
