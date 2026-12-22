@@ -16,6 +16,8 @@ button { border: 0; background: none; cursor: pointer; touch-action: manipulatio
 .icon { flex: none; display: block; }
 a { color: inherit; }
 .hold { visibility: hidden; }
+[hidden] { display: none !important; }
+#note { position: fixed; z-index: 5; inset: 0 0 auto; padding: 8px 18px; background: var(--red); color: #fff; font-weight: 700; font-size: 15px; text-align: center; }
 .loading { padding: 24px; color: var(--mute); }
 
 /* ---- layout: one phone-wide column, also on a laptop */
@@ -55,6 +57,15 @@ a { color: inherit; }
 .navy .link { margin: 0; color: #b9c3da; }
 #name { width: 100%; border: 0; border-bottom: 3px solid var(--navy); border-radius: 0; padding: 6px 0 10px; font-size: 28px; font-weight: 700; background: none; margin-top: -8px; }
 #name:focus { outline: 0; border-color: var(--red); }
+
+.board .off { opacity: .5; }
+.coderow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.coderow label { grid-column: 1 / -1; }
+#code { width: 100%; height: 56px; border: 2px solid var(--mid); border-radius: 12px; text-align: center; text-transform: uppercase; font-size: 24px; font-weight: 800; letter-spacing: .12em; background: none; }
+#code::placeholder { color: var(--mid); }
+.invite { display: flex; align-items: center; gap: 20px; }
+.invite svg { width: 132px; height: 132px; display: block; }
+.code { font-size: 46px; font-weight: 800; line-height: 1.1; letter-spacing: .08em; }
 
 .tiles { display: grid; gap: 9px; }
 .two { grid-template-columns: 1fr 1fr; }

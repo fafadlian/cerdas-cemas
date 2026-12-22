@@ -102,3 +102,44 @@ test("the demo ends at the podium, can be skipped, and leaves no points behind",
   host.skipDemo();
   assert.equal(room.phase, "intro", "a real game can't be skipped");
 });
+
+test("a refreshed host carries on mid-question with nothing lost", async () => {
+  const store = createLocalStore({ speed: 50 });
+  const people = [{ id: "me", name: "Aku" }, { id: "b", name: "Budi" }, { id: "c", name: "budi" }];
+  let host = createHost({ store, me: "me", bank: QUESTIONS });
+  for (const p of people) await store.join(p);
+  let room;
+  store.watchRoom((r) => (room = r));
+  assert.deepEqual(Object.values(room.players).map((p) => p.name), ["Aku", "Budi", "budi 2"]);
+  host.start(SETTINGS.mix);
+  host.next();
+  assert.equal(room.phase, "question");
+  store.submit(room.stepId, "b", host.peek().secret.answer);
+  host.stop(); // the host's phone dies here
+
+  host = createHost({ store, me: "me", bank: QUESTIONS, resume: store.saved() });
+  assert.deepEqual(room.answered, ["b"]);
+  store.submit(room.stepId, "me", 0);
+  store.submit(room.stepId, "c", 0);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(room.phase, "reveal");
+  assert.ok(room.players.b.score >= 500);
+
+  // A latecomer waits for the leaderboard, then starts from zero.
+  await store.join({ id: "d", name: "Dewi" });
+  assert.ok(!room.players.d);
+  host.next();
+  assert.equal(room.phase, "board");
+  assert.equal(room.players.d.score, 0);
+  host.stop();
+});
+
+test("the eleventh person doesn't get in", async () => {
+  const store = createLocalStore();
+  createHost({ store, me: "p0", bank: QUESTIONS });
+  for (let i = 0; i < 11; i++) await store.join({ id: "p" + i, name: "P" + i });
+  const { room } = store.saved();
+  assert.equal(Object.keys(room.players).length, 10);
+  assert.ok(!room.players.p10);
+  assert.equal(new Set(Object.values(room.players).map((p) => p.icon)).size, 10);
+});

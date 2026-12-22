@@ -3,18 +3,35 @@
 A live quiz for friends in the same room, played on phones. The game is in
 Bahasa Indonesia, with a minimal look in school uniform colours.
 
-## Play the demo
+## Run it on your computer
 
-You play against five fake players, on one device and without internet
-accounts or Firebase. The browser needs a small local server, because it
-refuses to load JavaScript modules straight from disk:
+The browser needs a small local server, because it refuses to load JavaScript
+modules straight from disk:
 
 ```
 python -m http.server 8000
 ```
 
-Then open <http://localhost:8000>. Add `?speed=10` to run the clocks ten times
-faster while testing.
+Then open <http://localhost:8000>. "Main sendiri lawan bot" is a solo game
+against five fake players, with no Firebase. Add `?speed=10` to run a solo
+game's clocks ten times faster while testing.
+
+## Turn on real rooms
+
+1. In the [Firebase console](https://console.firebase.google.com), create a
+   project, turn on **Anonymous** sign-in under Authentication, and create a
+   **Realtime Database** in locked mode.
+2. Add a web app there and paste its `firebaseConfig` into
+   `js/firebase-config.js`. This config is meant to be public.
+3. Paste all of `database.rules.json` into the database's **Rules** tab and
+   publish. Do this again whenever that file changes.
+4. Turn on GitHub Pages for the `main` branch, so phones can open the game.
+
+Never commit a service account file or private key. The game doesn't need one.
+
+To try rooms without a Firebase project, run `npx firebase-tools
+emulators:start --project demo-cerdas-cemas` (needs Java) and open
+<http://localhost:8000/?emulator=1>.
 
 ## Rounds
 
@@ -39,10 +56,14 @@ count.
 | `js/config.js` | Points, timers and the default mix. |
 | `js/rules.js` | Rounds and scoring, as plain functions with no screen or storage. |
 | `js/host.js` | Moves the game along and keeps answers private until the reveal. |
-| `js/store-local.js` | Where the data lives. Firebase will replace this file. |
+| `js/store-firebase.js` | Real rooms: storage, room codes and reconnecting. |
+| `js/store-local.js` | The same storage for a solo game, kept in memory. |
+| `js/firebase-config.js` | Which Firebase project to use. |
+| `database.rules.json` | Who may read and write what in the database. |
 | `js/bots.js` | The five fake players. |
 | `js/screens.js`, `js/ruler.js` | What each screen looks like. |
 | `js/main.js` | Connects everything and handles taps. |
+| `js/vendor/qrcode.mjs` | Draws the QR code (MIT, by Kazuhiko Arase). |
 
 `npm test` checks the rules and plays full simulated games. It needs Node 22
 and installs nothing.
@@ -50,7 +71,8 @@ and installs nothing.
 ## Status
 
 1. Local demo with fake players: done
-2. Real rooms with Firebase: next
+2. Real rooms with Firebase: built and tested on the emulator, waiting for the
+   project config
 3. Optional TV or laptop display
 4. More questions
 

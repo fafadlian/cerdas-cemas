@@ -4,59 +4,126 @@
 // Phases: lobby > intro > (card) > (bet) > question > reveal > (cards) > board
 //         Tebak Buta uses "blind" and then "unmask" in place of "question".
 //         ... and podium at the end.
+//
+// Everything needed to carry on after a refresh is in `room` (everyone sees
+// it) and `mine` (only the host can read it). Both are saved on every change.
 import { SETTINGS } from "./config.js";
+import { PLAYER_ICONS } from "./icons.js";
 import { buildDemo, buildGame, prepareQuestion, ranking, scoreQuestion } from "./rules.js";
 
-const GRACE_MS = 250; // lets an answer sent at the last moment arrive
+const TIMED = ["card", "bet", "blind", "question"];
 
-export function createHost({ store, bank, demo = [], rng = Math.random, settings = SETTINGS }) {
-  let room;
-  store.watchRoom((r) => (room = r));
-
-  let steps = [];
-  let index = -1;
-  let game = 0;
-  let current = null; // {shown, secret, bets, cards} for the question in play
+export function createHost({ store, me = null, bank, demo = [], rng = Math.random, settings = SETTINGS, resume = null }) {
+  let room = resume?.room ?? { phase: "lobby", hostId: me, players: {}, demo: false };
+  // current: {shown, secret, bets, cards, answers, clock} for the question in play
+  let mine = resume?.mine ?? { steps: [], index: -1, game: 0, current: null };
+  let members = {};
+  let online = null; // ids of connected phones; null until we know
   let stopTimed = () => {};
+  let recheck = () => {};
 
-  const step = () => steps[index];
+  const step = () => mine.steps[mine.index];
   const players = () => Object.values(room.players);
-  const stepId = (suffix = "") => `g${game}-q${index}${suffix}`;
+  const stepId = (suffix = "") => `g${mine.game}-q${mine.index}${suffix}`;
+  const isOnline = (id) => id === me || !online || online.has(id);
+
+  /** Changes the room and shares it. set() alone changes it without sharing. */
+  const set = (patch) => { room = { ...room, ...patch }; };
+  const push = (patch) => { set(patch); store.updateRoom(room, mine); };
+
+  // ------------------------------------------------------------------ people
 
   /**
-   * Opens a timed phase and waits for everyone in `expected`, or the clock.
-   * Then calls done(answers) with the answers that arrived in time.
+   * Turns members (whoever opened the link and typed a name) into players.
+   * In the lobby the list follows who is connected. During a game nobody is
+   * dropped, so a locked phone keeps its score, and latecomers wait for an
+   * intro or the leaderboard.
    */
-  function timed(phase, id, seconds, expected, extra, done) {
-    stopTimed();
+  function admit() {
+    const lobby = room.phase === "lobby";
+    if (!lobby && !["intro", "board"].includes(room.phase)) return;
+    const joined = Object.entries(members)
+      .sort(([a, x], [b, y]) => (b === me) - (a === me) || x.joinedAt - y.joinedAt)
+      .filter(([id]) => !lobby || isOnline(id));
+    const next = lobby ? {} : { ...room.players };
+    for (const [id, { name }] of joined) {
+      if (next[id] || Object.keys(next).length >= settings.maxPlayers) continue;
+      next[id] = room.players[id] ?? { id, name, score: 0, card: Boolean(room.round?.final) && !lobby };
+    }
+    const used = new Set();
+    for (const p of Object.values(next)) {
+      if (!p.icon || used.has(p.icon)) p.icon = PLAYER_ICONS.find((i) => !used.has(i) && !Object.values(next).some((q) => q.icon === i));
+      used.add(p.icon);
+      if (!room.players[p.id]) {
+        const taken = (name) => Object.values(next).some((q) => q !== p && q.name.toLowerCase() === name.toLowerCase());
+        const wanted = p.name;
+        for (let n = 2; taken(p.name); n++) p.name = `${wanted} ${n}`;
+      }
+    }
+    if (Object.keys(next).join() !== Object.keys(room.players).join()) push({ players: next });
+  }
+
+  // ------------------------------------------------------------------ clocks
+
+  /** Opens a timed phase for `expected` and waits for them, or the clock. */
+  function timed(phase, id, seconds, expected, extra) {
     const startedAt = store.now();
-    const endsAt = startedAt + seconds * 1000;
-    let latest = {}, closed = false, stopWatch = () => {};
+    push({ phase, stepId: id, startedAt, endsAt: startedAt + seconds * 1000, expected, answered: [], ...extra });
+    listen();
+  }
+
+  /** Collects answers for the open phase. Also how a refreshed host resumes. */
+  function listen() {
+    stopTimed();
+    const { stepId: id, startedAt, endsAt, expected } = room;
+    let latest = {}, closed = false, stopWatch = () => {}, stopEarly = null;
     const close = () => {
       if (closed) return;
-      closed = true;
       stopTimed();
-      done(Object.fromEntries(Object.entries(latest).filter(([pid, a]) => expected.includes(pid) && a.at <= endsAt)), { startedAt, endsAt });
+      const inTime = Object.entries(latest).filter(([pid, a]) => expected.includes(pid) && a.at <= endsAt);
+      finish(Object.fromEntries(inTime), { startedAt, endsAt });
     };
-    const cancelTimer = store.later(seconds * 1000 + GRACE_MS, close);
-    stopTimed = () => { cancelTimer(); stopWatch(); };
-    store.updateRoom({ phase, stepId: id, startedAt, endsAt, expected, answered: [], ...extra });
-    let opening = true;
-    stopWatch = store.watchAnswers(id, (all) => {
-      latest = all;
-      if (opening) return; // the first call only reports the empty start
-      const answered = expected.filter((pid) => pid in all);
-      store.updateRoom({ answered });
+    const stopClock = store.later(Math.max(0, endsAt - store.now()) + store.graceMs, close);
+    stopTimed = () => { closed = true; stopClock(); stopEarly?.(); stopWatch(); recheck = () => {}; stopTimed = () => {}; };
+    recheck = () => {
+      if (closed) return;
+      const answered = expected.filter((pid) => pid in latest);
+      if (answered.length !== room.answered.length) push({ answered });
+      // Phones that dropped off don't hold up the rest.
+      const missing = expected.filter((pid) => !(pid in latest) && isOnline(pid));
       // Leaves a beat so the last player sees their own answer lock.
-      if (answered.length === expected.length) store.later(700, close);
-    });
-    opening = false;
+      if (answered.length && !missing.length) stopEarly ??= store.later(700, close);
+    };
+    const stop = store.watchAnswers(id, (all) => { latest = all; recheck(); });
+    if (closed) stop(); else stopWatch = stop;
   }
+
+  /** What happens when a timed phase ends. */
+  function finish(answers, clock) {
+    const { current } = mine;
+    const values = Object.fromEntries(Object.entries(answers).map(([pid, a]) => [pid, a.value]));
+    if (room.phase === "card") {
+      for (const [pid, yes] of Object.entries(values)) if (yes === true) current.cards[pid] = true;
+      return step().type === "taruhan" ? askBets() : ask();
+    }
+    if (room.phase === "bet") {
+      Object.assign(current.bets, values);
+      return ask();
+    }
+    const valid = Object.entries(answers).filter(([, a]) => isValid(current.shown, a.value));
+    Object.assign(current, { answers: Object.fromEntries(valid), clock });
+    // Tebak Buta shows the question once every blind pick is locked.
+    if (room.phase === "blind") return push({ phase: "unmask", question: current.shown, picks: values });
+    reveal();
+  }
+
+  // ------------------------------------------------------------------- steps
 
   function openStep() {
     const s = step();
     const { shown, secret } = prepareQuestion(s.question, players(), rng);
-    current = { shown, secret, bets: {}, cards: {} };
+    const { steps, index } = mine;
+    mine.current = { shown, secret, bets: {}, cards: {} };
     const isNew = index === 0 || steps[index - 1].round !== s.round;
     const base = {
       index, total: steps.length, reveal: null, question: null,
@@ -69,9 +136,10 @@ export function createHost({ store, bank, demo = [], rng = Math.random, settings
         const withCard = Object.fromEntries(players().map((p) => [p.id, { ...p, card: true }]));
         base.players = withCard;
       }
-      store.updateRoom({ ...base, phase: "intro" });
+      push({ ...base, phase: "intro" });
+      admit();
     } else {
-      store.updateRoom(base);
+      set(base);
       beforeQuestion();
     }
   }
@@ -82,60 +150,55 @@ export function createHost({ store, bank, demo = [], rng = Math.random, settings
     if (!s.final) return open();
     if (s.last) {
       // Kartu Dobel can't be played on the last question, so leftovers expire.
-      store.updateRoom({ players: Object.fromEntries(players().map((p) => [p.id, { ...p, card: false }])) });
+      set({ players: Object.fromEntries(players().map((p) => [p.id, { ...p, card: false }])) });
       return open();
     }
     const holders = players().filter((p) => p.card);
     if (!holders.length) return open();
-    timed("card", stepId("-card"), settings.seconds.card, holders.map((p) => p.id), {}, (answers) => {
-      for (const [pid, a] of Object.entries(answers)) if (a.value === true) current.cards[pid] = true;
-      open();
-    });
+    timed("card", stepId("-card"), settings.seconds.card, holders.map((p) => p.id));
   }
 
   function askBets() {
-    timed("bet", stepId("-bet"), settings.seconds.bet, players().map((p) => p.id), {}, (answers) => {
-      for (const [pid, a] of Object.entries(answers)) current.bets[pid] = a.value;
-      ask();
-    });
+    timed("bet", stepId("-bet"), settings.seconds.bet, players().map((p) => p.id));
   }
 
   function ask() {
-    const cards = current.cards;
+    const { cards, shown } = mine.current;
     const cardPlayers = Object.fromEntries(players().map((p) => [p.id, cards[p.id] ? { ...p, card: false } : p]));
     const blind = step().type === "buta";
     // In Tebak Buta the phones get the options now and the question text later.
-    const question = blind ? { ...current.shown, text: "" } : current.shown;
+    const question = blind ? { ...shown, text: "" } : shown;
     timed(blind ? "blind" : "question", stepId(), settings.seconds[step().type], players().map((p) => p.id),
-      { question, cardsOn: Object.keys(cards), players: cardPlayers },
-      (answers, clock) => (blind ? unmask(answers, clock) : reveal(answers, clock)));
+      { question, cardsOn: Object.keys(cards), players: cardPlayers });
   }
 
-  /** Shows the question once every blind pick is locked, and waits for the host. */
-  function unmask(answers, clock) {
-    current.finish = () => reveal(answers, clock);
-    const picks = Object.fromEntries(Object.entries(answers).map(([pid, a]) => [pid, a.value]));
-    store.updateRoom({ phase: "unmask", question: current.shown, picks });
-  }
-
-  function reveal(answers, clock) {
-    const { shown, secret, bets, cards } = current;
-    const valid = Object.fromEntries(Object.entries(answers).filter(([, a]) => isValid(shown, a.value)));
-    const scored = scoreQuestion({ shown, secret, players: players(), answers: valid, bets, cards, clock }, settings);
+  function reveal() {
+    const { secret } = mine.current;
+    const scored = scoreQuestion({ ...mine.current, players: players() }, settings);
     const updated = Object.fromEntries(players().map((p) => [p.id, { ...p, score: scored.results[p.id].after }]));
-    store.updateRoom({ phase: "reveal", players: updated, reveal: { ...secret, ...scored } });
+    push({ phase: "reveal", players: updated, reveal: { ...secret, ...scored } });
   }
 
-  function begin(list, isDemo) {
-    if (!list.length) return;
+  function begin(steps, isDemo) {
+    if (!steps.length) return;
     stopTimed();
-    steps = list;
-    index = 0;
-    game += 1; // keeps step ids unique across rematches
+    mine = { ...mine, steps, index: 0, game: mine.game + 1 }; // game keeps step ids unique
     const reset = Object.fromEntries(players().map((p) => [p.id, { ...p, score: 0, card: false }]));
-    store.updateRoom({ players: reset, demo: isDemo });
+    set({ players: reset, demo: isDemo });
     openStep();
   }
+
+  function toLobby() {
+    push({ phase: "lobby", round: null, question: null, reveal: null });
+    admit();
+  }
+
+  store.updateRoom(room, mine);
+  const stops = [
+    store.watchMembers((m) => { members = m; admit(); }),
+    store.watchOnline((ids) => { online = ids; admit(); recheck(); }),
+  ];
+  if (TIMED.includes(room.phase)) listen();
 
   return {
     /** Starts a new game with the given mix. */
@@ -144,24 +207,29 @@ export function createHost({ store, bank, demo = [], rng = Math.random, settings
     startDemo: () => begin(buildDemo(demo, players().length, settings), true),
     /** Leaves the demo early, from an intro or the leaderboard. */
     skipDemo() {
-      if (room.demo && ["intro", "board"].includes(room.phase)) store.updateRoom({ phase: "lobby" });
+      if (room.demo && ["intro", "board"].includes(room.phase)) toLobby();
     },
     /** The host's "continue" button. Ignored while a clock is running. */
     next() {
       if (room.phase === "intro") return beforeQuestion();
-      if (room.phase === "unmask") return current.finish();
+      if (room.phase === "unmask") return reveal();
       if (room.phase === "reveal" && Object.values(room.reveal.results).some((r) => r.card)) {
-        return store.updateRoom({ phase: "cards" });
+        return push({ phase: "cards" });
       }
-      if (room.phase === "reveal" || room.phase === "cards") return store.updateRoom({ phase: "board" });
+      if (room.phase === "reveal" || room.phase === "cards") {
+        push({ phase: "board" });
+        return admit();
+      }
       if (room.phase === "board") {
-        index += 1;
-        return index < steps.length ? openStep() : store.updateRoom({ phase: "podium", standings: ranking(players()) });
+        if (mine.index + 1 >= mine.steps.length) return push({ phase: "podium", standings: ranking(players()) });
+        mine = { ...mine, index: mine.index + 1 };
+        return openStep();
       }
-      if (room.phase === "podium") return store.updateRoom({ phase: "lobby" });
+      if (room.phase === "podium") return toLobby();
     },
-    /** Demo only: lets the fake players "know" things. Never used by screens. */
-    peek: () => current,
+    /** Solo game only: lets the fake players "know" things. Never used by screens. */
+    peek: () => mine.current,
+    stop() { stopTimed(); stops.forEach((stop) => stop()); },
   };
 }
 

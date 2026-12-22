@@ -34,19 +34,56 @@ function clockBar(room) {
 
 // ------------------------------------------------------------ before the game
 
+/** First screen. With ui.invite (a room code from a link) it only asks for a name. */
 export function home(ui) {
-  return `<form class="screen" id="join">
-    <div class="grow mid">${icon("bel", 60)}<h1 class="logo">Cerdas<br>Cemas</h1><p class="sub">Kuis bareng teman, satu ruangan.</p></div>
-    <label for="name" class="muted">Nama kamu</label>
-    <input id="name" name="name" maxlength="12" autocomplete="off" required value="${esc(ui.name)}">
-    <button class="btn">Masuk</button></form>`;
+  const busy = ui.busy ? "disabled" : "";
+  const error = ui.error ? `<p class="red" role="alert"><b>${esc(ui.error)}</b></p>` : "";
+  const name = `<label for="name" class="muted">Nama kamu</label>
+    <input id="name" name="name" maxlength="12" autocomplete="off" required value="${esc(ui.name)}">`;
+  const logo = `<div class="grow mid">${icon("bel", 60)}<h1 class="logo">Cerdas<br>Cemas</h1>
+    <p class="sub">${ui.invite ? `Kamu diajak main di ruangan <b>${esc(ui.invite)}</b>.` : "Kuis bareng teman, satu ruangan."}</p></div>`;
+  if (ui.invite) {
+    return `<form class="screen" id="join">${logo}${error}${name}<button class="btn" ${busy}>${ui.busy ? "Menyambung..." : "Masuk"}</button>
+      <button type="button" class="link center" data-do="home">Bukan ruangan ini</button></form>`;
+  }
+  return `<form class="screen" id="join">${logo}${error}${name}
+    <button type="button" class="btn" data-do="create" ${busy}>${ui.busy ? "Menyambung..." : "Buat ruangan"}</button>
+    <div class="coderow"><label for="code" class="muted">Punya kode?</label>
+      <input id="code" name="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KODE" value="${esc(ui.code)}">
+      <button class="btn grey" ${busy}>Gabung</button></div>
+    <button type="button" class="link center" data-do="solo">Main sendiri lawan bot</button></form>`;
+}
+
+/** Shown while connecting, or while the room can't take this player yet. */
+export function hold(room, ui) {
+  const count = Object.keys(room?.players ?? {}).length;
+  const full = count >= SETTINGS.maxPlayers;
+  const text = !room ? "Menyambung ke ruangan..."
+    : full ? `Ruangan penuh, sudah ${count} orang. Kalau ada yang keluar, kamu bisa masuk dari ruang tunggu.`
+    : room.phase === "lobby" ? "Sebentar, lagi masuk..."
+    : "Permainan sudah jalan. Kamu ikut mulai soal berikutnya.";
+  return `<section class="screen"><div class="grow mid">${icon("bel", 60)}<h1>${full ? "Penuh" : "Sebentar"}</h1><p class="sub">${text}</p></div>
+    <button class="link center" data-do="leave">Keluar</button></section>`;
+}
+
+/** What will really be played: Suara Terbanyak needs enough people. */
+function playable(mix, people) {
+  const votes = people >= SETTINGS.minPlayersForVote;
+  return { ...mix, suara: votes ? mix.suara : 0, finalSize: mix.final ? FINAL_SIZE - (votes ? 0 : 1) : 0, votes };
+}
+
+/** The code, QR and share link for a real room. */
+function inviteBox(ui) {
+  if (!ui.room) return "";
+  return `<div class="invite"><div>${ui.room.qr}</div><div><p class="muted">Kode ruangan</p><p class="code">${esc(ui.room.code)}</p>
+    <button class="link" data-do="share">Bagikan link</button></div></div>`;
 }
 
 function mixText(mix) {
   const parts = Object.entries(TYPE).filter(([t]) => mix[t]).map(([t, { title }]) => `${mix[t]} ${title}`);
-  return parts.concat(mix.final ? [`${FINAL_SIZE} Babak Final`] : []).join(", ") || "Belum ada soal";
+  return parts.concat(mix.final ? [`${mix.finalSize} Babak Final`] : []).join(", ") || "Belum ada soal";
 }
-const mixTotal = (m) => m.trivia + m.kira + m.suara + m.buta + m.taruhan + (m.final ? FINAL_SIZE : 0);
+const mixTotal = (m) => m.trivia + m.kira + m.suara + m.buta + m.taruhan + m.finalSize;
 
 function mixEditor(ui) {
   const limits = mixLimits(ui.bank, ui.mix.final);
@@ -58,14 +95,18 @@ function mixEditor(ui) {
 
 export function lobby(room, ui) {
   const people = Object.values(room.players);
-  const n = mixTotal(ui.mix);
+  const mix = playable(ui.mix, people.length);
+  const n = mixTotal(mix);
+  const alone = ui.room && people.length < 2;
   return `<section class="screen"><h1>Ruang tunggu</h1><p class="muted">${people.length} pemain sudah masuk, maksimal ${SETTINGS.maxPlayers}</p>
+    ${ui.editMix ? "" : inviteBox(ui)}
     ${ui.editMix ? mixEditor(ui) : `<div class="tiles two">${people.map((p) => `<div class="tile">${icon(p.icon, 26)}<span>${esc(p.name)}${p.id === ui.me ? " <small>kamu</small>" : ""}</span></div>`).join("")}</div>`}
     <div class="grow"></div>
-    <div><b>${n} soal</b><p class="muted">${mixText(ui.mix)}</p>
-    <button class="link" data-do="edit-mix">${ui.editMix ? "Selesai" : "Ubah susunan"}</button> ${muteButton()}</div>
+    <div>${ui.isHost ? `<b>${n} soal</b><p class="muted">${mixText(mix)}${mix.votes || !ui.mix.suara ? "" : `. Suara Terbanyak butuh ${SETTINGS.minPlayersForVote} pemain`}</p>
+    <button class="link" data-do="edit-mix">${ui.editMix ? "Selesai" : "Ubah susunan"}</button>` : `<p class="sub">Nunggu host mulai...</p>`} ${muteButton()}
+    <button class="link" data-do="leave">${ui.leaving ? "Yakin? Semua ikut keluar" : ui.isHost && ui.room ? "Tutup ruangan" : "Keluar"}</button></div>
     ${ui.isHost && !ui.editMix ? button("start-demo", `Coba demo dulu, ${ui.demoSize} soal`, "grey") : ""}
-    ${ui.isHost ? `<button class="btn" data-do="start" ${n ? "" : "disabled"}>Mulai</button>` : ""}</section>`;
+    ${ui.isHost ? `<button class="btn" data-do="start" ${n && !alone ? "" : "disabled"}>${alone ? "Nunggu teman masuk" : "Mulai"}</button>` : ""}</section>`;
 }
 
 // ------------------------------------------------------------ during a round
@@ -243,7 +284,7 @@ export function board(room, ui) {
   const list = ranking(Object.values(room.players));
   const last = room.index + 1 === room.total;
   return `<section class="screen navy"><h1>Papan skor</h1><p class="muted">${room.demo ? "Demo, setelah" : "Setelah"} soal ${room.index + 1} dari ${room.total}</p>
-    <ol class="board ${list.length > 7 ? "tight" : ""}">${list.map((p) => `<li data-id="${esc(p.id)}" class="${p.id === ui.me ? "me" : ""}"><b>${p.place}</b>${icon(p.icon, 26)}<span class="grow with-icon">${esc(p.name)}${p.card ? icon("kartu", 20) : ""}</span><b class="score" data-score="${p.score}">${fmt(p.score)}</b></li>`).join("")}</ol>
+    <ol class="board ${list.length > 7 ? "tight" : ""}">${list.map((p) => `<li data-id="${esc(p.id)}" class="${p.id === ui.me ? "me" : ui.online && !ui.online.has(p.id) ? "off" : ""}"><b>${p.place}</b>${icon(p.icon, 26)}<span class="grow with-icon">${esc(p.name)}${p.card ? icon("kartu", 20) : ""}</span><b class="score" data-score="${p.score}">${fmt(p.score)}</b></li>`).join("")}</ol>
     <div class="grow"></div>${forHost(ui, last ? "Lihat juara" : "Soal berikutnya")}<div class="center links">${muteButton()}${skipDemo(room, ui)}</div></section>`;
 }
 
