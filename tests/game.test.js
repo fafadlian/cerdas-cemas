@@ -24,6 +24,9 @@ async function play({ bots, mix = SETTINGS.mix, games = 1, idle = [] }) {
         }
         if (r.phase === "blind") assert.equal(r.question.text, "", "question text leaked before the picks");
         if (r.question) assert.ok(!("answer" in r.question) && !("source" in r.question));
+        if (r.phase === "reveal" && r.question.type === "taruhan") {
+          assert.ok(Object.values(r.reveal.results).every((x) => !x.card && x.bet >= 100), "no card on a bet");
+        }
         for (const p of Object.values(r.players)) assert.ok(p.score >= 0 && Number.isInteger(p.score));
       } catch (e) { reject(e); }
       const key = r.phase + r.index + "/" + left;
@@ -48,7 +51,7 @@ test("a full game with six players reaches the podium", async () => {
   assert.equal(count(log, "unmask"), 3);
   assert.equal(count(log, "bet"), 2);
   assert.equal(room.standings.length, 6);
-  assert.ok(Object.values(room.players).every((p) => p.card === false), "every card was used");
+  assert.ok(Object.values(room.players).every((p) => p.card === false), "no card is left over");
 });
 
 test("ten players, one of whom never answers", async () => {

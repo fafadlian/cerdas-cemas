@@ -154,6 +154,7 @@ app.addEventListener("input", (e) => {
   if (e.target.id === "bet") {
     setBet(Number(e.target.value));
     document.getElementById("betout").textContent = screens.fmt(ui.bet);
+    document.getElementById("outcome").innerHTML = screens.betOutcome(room, ui, ui.bet);
   }
   if (e.target.id === "final") {
     ui.mix.final = e.target.checked;

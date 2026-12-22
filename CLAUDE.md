@@ -31,10 +31,11 @@ its own look: don't copy Kahoot or any real show's branding.
   see the question. Pure luck, no switching. Right scores a flat 1,000.
 - Taruhan: see the category, bet up to half your points (minimum 100,
   even at zero). Right wins the bet, wrong loses it. Never go below 0.
+  While betting, show everyone's points and what the bet would do to yours.
 - Babak Final: one question of each type. Everyone has one Kartu Dobel and
   plays it once, before seeing the question. Right doubles the score (at
   least +500), wrong halves it. On Kira-kira, right means the closest half.
-  An unplayed card lands on the last question and replaces the bet there.
+  The card can't be used on Taruhan, the last question. Unplayed, it expires.
 
 ## Tech
 - Plain HTML/CSS/JavaScript on GitHub Pages, no build step.

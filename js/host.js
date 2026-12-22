@@ -78,23 +78,23 @@ export function createHost({ store, bank, rng = Math.random, settings = SETTINGS
 
   function beforeQuestion() {
     const s = step();
-    if (!s.final) return s.type === "taruhan" ? askBets(players()) : ask();
-    const holders = players().filter((p) => p.card);
+    const open = s.type === "taruhan" ? askBets : ask;
+    if (!s.final) return open();
     if (s.last) {
-      // Unplayed cards land on the last question by themselves.
-      holders.forEach((p) => (current.cards[p.id] = true));
-      return s.type === "taruhan" ? askBets(players().filter((p) => !p.card)) : ask();
+      // Kartu Dobel can't be played on the last question, so leftovers expire.
+      store.updateRoom({ players: Object.fromEntries(players().map((p) => [p.id, { ...p, card: false }])) });
+      return open();
     }
-    if (!holders.length) return ask();
+    const holders = players().filter((p) => p.card);
+    if (!holders.length) return open();
     timed("card", stepId("-card"), settings.seconds.card, holders.map((p) => p.id), {}, (answers) => {
       for (const [pid, a] of Object.entries(answers)) if (a.value === true) current.cards[pid] = true;
-      ask();
+      open();
     });
   }
 
-  function askBets(bettors) {
-    if (!bettors.length) return ask();
-    timed("bet", stepId("-bet"), settings.seconds.bet, bettors.map((p) => p.id), {}, (answers) => {
+  function askBets() {
+    timed("bet", stepId("-bet"), settings.seconds.bet, players().map((p) => p.id), {}, (answers) => {
       for (const [pid, a] of Object.entries(answers)) current.bets[pid] = a.value;
       ask();
     });

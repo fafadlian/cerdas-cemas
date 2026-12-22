@@ -9,7 +9,7 @@ export const SETTINGS = {
   triviaFirstShare: 5 / 8,
 
   // Seconds on the clock.
-  seconds: { trivia: 20, kira: 30, suara: 20, buta: 15, taruhan: 20, bet: 15, card: 10 },
+  seconds: { trivia: 20, kira: 30, suara: 20, buta: 15, taruhan: 20, bet: 20, card: 10 },
 
   trivia: { base: 500, speed: 500 },
   kira: { byRank: [1000, 700, 500, 300, 100], closeBonus: 200, closeWithin: 0.05 },
@@ -17,5 +17,6 @@ export const SETTINGS = {
   buta: { points: 1000 },
   taruhan: { minBet: 100, maxShare: 0.5 },
   // Kartu Dobel: right doubles the score (at least +minGain), wrong halves it.
+  // It can be played on every final question except the last one.
   card: { win: 2, lose: 0.5, minGain: 500 },
 };

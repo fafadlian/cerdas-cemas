@@ -71,8 +71,8 @@ export function lobby(room, ui) {
 export function intro(room, ui) {
   const { final, type, number, size } = room.round;
   const title = final ? "Babak Final" : TYPE[type].title;
-  const rule = final ? "Tiap orang pegang satu Kartu Dobel. Pakai di soal pilihanmu. Benar, skormu dobel. Salah, tinggal separuh." : TYPE[type].rule;
-  const foot = final ? `${size} soal. Kartu yang belum dipakai otomatis jatuh di soal terakhir.` : `${size} soal, ${SETTINGS.seconds[type]} detik ${type === "buta" ? "buat memilih" : "per soal"}`;
+  const rule = final ? "Tiap orang pegang satu Kartu Dobel. Pakai di soal pilihanmu, kecuali Taruhan. Benar, skormu dobel. Salah, tinggal separuh." : TYPE[type].rule;
+  const foot = final ? `${size} soal. Kartu yang tidak dipakai sebelum Taruhan hangus.` : `${size} soal, ${SETTINGS.seconds[type]} detik ${type === "buta" ? "buat memilih" : "per soal"}`;
   return `<section class="screen navy"><div class="grow mid">${icon(final ? "kartu" : ROUND_ICONS[type], 104)}
     <p class="muted">Babak ${number}</p><h1 class="huge">${title}</h1><p class="sub">${rule}</p></div>
     <p class="muted">${foot}</p>${forHost(ui, "Mulai babak")}</section>`;
@@ -84,28 +84,43 @@ export function card(room, ui) {
   const up = Math.max(me.score * win, me.score + minGain), down = Math.round(me.score * lose);
   const mine = room.expected.includes(ui.me);
   const choice = ui.sent[room.stepId];
+  const lastChance = room.finalStep === room.round.size - 1;
   return `<section class="screen">${clockBar(room)}<p class="muted">Berikutnya</p>
     <h1 class="with-icon">${icon(ROUND_ICONS[room.teaser.type], 44)}${TYPE[room.teaser.type].title}</h1>
     <p class="muted">Kategori: ${esc(room.teaser.category)}</p><div class="grow"></div>
     ${!mine ? `<p class="sub">Kartumu sudah dipakai. Tunggu yang lain mikir dulu.</p>`
-      : choice !== undefined ? `<p class="sub">${choice ? "Kartu Dobel dipasang. Semoga beruntung." : "Kartunya disimpan dulu."}</p>${waiting(room)}`
-      : `<p class="sub">Skormu sekarang <b>${fmt(me.score)}</b></p>
+      : choice !== undefined ? `<p class="sub">${choice ? "Kartu Dobel dipasang. Semoga beruntung." : lastChance ? "Kartumu hangus. Main aman, ya." : "Kartunya disimpan dulu."}</p>${waiting(room)}`
+      : `${lastChance ? `<p class="red"><b>Kesempatan terakhir. Kartu tidak berlaku di Taruhan.</b></p>` : ""}<p class="sub">Skormu sekarang <b>${fmt(me.score)}</b></p>
         <div class="tiles two"><div class="tile col"><small>Benar</small><b>${fmt(up)}</b></div><div class="tile col"><small>Salah</small><b>${fmt(down)}</b></div></div>
-        ${button("use-card", "Pakai kartu")}${button("keep-card", "Simpan dulu", "grey")}`}</section>`;
+        ${button("use-card", "Pakai kartu")}${button("keep-card", lastChance ? "Tidak usah" : "Simpan dulu", "grey")}`}</section>`;
+}
+
+/** Everyone's points right now, highest first, in two short columns. */
+function tally(room, ui) {
+  const list = ranking(Object.values(room.players));
+  return `<div class="tally" style="--rows:${Math.ceil(list.length / 2)}">${list.map((p) => `<div class="${p.id === ui.me ? "me" : ""}"><b>${p.place}</b>${icon(p.icon, 20)}<span class="grow">${esc(p.name)}</span><b>${fmt(p.score)}</b></div>`).join("")}</div>`;
+}
+
+/** What a bet does to your score, and the place that gives against current scores. */
+export function betOutcome(room, ui, stake) {
+  const others = Object.values(room.players).filter((p) => p.id !== ui.me);
+  const { score } = room.players[ui.me];
+  const box = (label, value) => `<div class="tile col"><small>${label}</small><b>${fmt(value)}</b><small>jadi peringkat ${1 + others.filter((p) => p.score > value).length}</small></div>`;
+  return box("Benar", score + stake) + box("Salah", Math.max(0, score - stake));
 }
 
 export function bet(room, ui) {
   const me = room.players[ui.me];
-  const mine = room.expected.includes(ui.me);
   const sent = ui.sent[room.stepId];
   const max = maxBet(me.score);
   const marks = Array.from({ length: 25 }, (_, i) => `<path d="M${10 + i * 13.33} 0v${i % 6 ? 10 : 18}"/>`).join("");
-  return `<section class="screen">${clockBar(room)}<p class="muted">Kategori</p><h1>${esc(room.teaser.category)}</h1><div class="grow"></div>
-    ${!mine ? `<p class="sub">Kartu Dobel kamu jatuh di soal ini, jadi tidak perlu taruhan.</p>${waiting(room)}`
-      : sent !== undefined ? `<p class="sub">Taruhanmu <b>${fmt(sent)}</b>. Tidak bisa ditarik lagi.</p>${waiting(room)}`
-      : `<label for="bet" class="muted center">Taruhanmu</label><output class="number" id="betout" for="bet">${fmt(ui.bet)}</output>
-        <div class="betruler"><svg viewBox="0 0 340 30" aria-hidden="true">${marks}</svg><input type="range" id="bet" min="0" max="100" step="1" value="${ui.betAt}" ${max === SETTINGS.taruhan.minBet ? "disabled" : ""}></div>
-        <div class="between muted"><span>${fmt(SETTINGS.taruhan.minBet)}</span><span>Maks. ${fmt(max)}</span></div><div class="grow"></div>${button("send-bet", "Kunci taruhan")}`}</section>`;
+  return `<section class="screen">${clockBar(room)}<div class="between"><h1>${esc(room.teaser.category)}</h1><span class="muted">Kategori</span></div>
+    <div class="grow"></div>${tally(room, ui)}<div class="grow"></div>
+    <label for="bet" class="muted center">Taruhanmu</label><output class="number" id="betout" for="bet">${fmt(sent ?? ui.bet)}</output>
+    ${sent !== undefined ? "" : `<div class="betruler"><svg viewBox="0 0 340 30" aria-hidden="true">${marks}</svg><input type="range" id="bet" min="0" max="100" step="1" value="${ui.betAt}" ${max === SETTINGS.taruhan.minBet ? "disabled" : ""}></div>
+    <div class="between muted"><span>${fmt(SETTINGS.taruhan.minBet)}</span><span>Maks. ${fmt(max)}</span></div>`}
+    <div class="tiles two" id="outcome">${betOutcome(room, ui, sent ?? ui.bet)}</div>
+    ${sent !== undefined ? waiting(room) : button("send-bet", "Kunci taruhan")}</section>`;
 }
 
 const waiting = (room) => `<p class="muted with-icon" id="waiting">${waitText(room)}</p>`;
@@ -130,8 +145,10 @@ export function question(room, ui) {
       ${o.playerId ? icon(room.players[o.playerId].icon, 26) : `<i>${"ABCD"[i]}</i>`}<span>${esc(o.label)}</span></button>`).join("");
     body = `<div class="grow"></div><div class="tiles ${byName ? "two" : ""}">${tiles}</div>${locked ? waiting(room) : hold}`;
   }
+  // The bet someone never sent counts as the minimum.
+  const stake = q.type === "taruhan" ? `<div class="tiles two">${betOutcome(room, ui, ui.sent[`${room.stepId}-bet`] ?? SETTINGS.taruhan.minBet)}</div>` : "";
   const hint = q.type === "suara" ? "Pilih yang menurutmu paling banyak dipilih." : q.context;
-  return `<section class="screen">${clockBar(room)}${cardBadge(room, ui)}<h2 class="q">${esc(q.text)}</h2>${hint ? `<p class="muted">${esc(hint)}</p>` : ""}${body}</section>`;
+  return `<section class="screen">${clockBar(room)}${cardBadge(room, ui)}<h2 class="q">${esc(q.text)}</h2>${hint ? `<p class="muted">${esc(hint)}</p>` : ""}${stake}${body}</section>`;
 }
 
 /** Option rows for Tebak Buta: `mine` is filled in, `picks` adds player icons. */
@@ -174,6 +191,12 @@ function myResult(room, ui) {
   return `<p class="mine"><b>${say}</b>${stake}<strong>${signed(r.points)} poin</strong></p>`;
 }
 
+/** Everyone's bet and how it moved their score. */
+function betResults(room, ui) {
+  const list = Object.values(room.players).map((p) => ({ ...p, ...room.reveal.results[p.id] })).sort((a, b) => b.after - a.after);
+  return `<div class="near bets">${list.map((p) => `<div class="${p.id === ui.me ? "me" : ""}">${icon(p.icon, 20)}<span class="grow">${esc(p.name)}</span><b class="${p.points > 0 ? "red" : ""}">${signed(p.points)}</b><span class="wide">${fmt(p.before)} → ${fmt(p.after)}</span></div>`).join("")}</div>`;
+}
+
 export function reveal(room, ui) {
   const { question: q, reveal: rv, players } = room;
   const people = Object.values(players);
@@ -199,7 +222,7 @@ export function reveal(room, ui) {
       const who = people.filter((p) => rv.results[p.id].value === i);
       const mark = i === rv.answer ? "✓" : i === mine ? "✗" : "ABCD"[i];
       return `<div class="tile ${i === rv.answer ? "on" : "dim"}"><i>${mark}</i><span class="grow">${esc(o.label)}</span><span class="who">${who.map((p) => `<span title="${esc(p.name)}">${icon(p.icon, 20)}</span>`).join("")}</span></div>`;
-    }).join("")}</div>${myResult(room, ui)}`;
+    }).join("")}</div>${myResult(room, ui)}${q.type === "taruhan" ? betResults(room, ui) : ""}`;
   }
   return `<section class="screen">${body}${sourceLine(rv)}<div class="grow"></div>${forHost(ui, "Lanjut")}</section>`;
 }
