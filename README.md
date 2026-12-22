@@ -71,8 +71,7 @@ and installs nothing.
 ## Status
 
 1. Local demo with fake players: done
-2. Real rooms with Firebase: built and tested on the emulator, not yet
-   on real phones
+2. Real rooms with Firebase: live at <https://fafadlian.github.io/cerdas-cemas/>
 3. Optional TV or laptop display
 4. More questions
 

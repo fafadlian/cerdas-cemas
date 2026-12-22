@@ -8,7 +8,7 @@ school-item icons, a bell and a ruler. No characters or scenery. It needs
 its own look: don't copy Kahoot or any real show's branding.
 
 - Repo: github.com/fafadlian/cerdas-cemas
-- Live site: https://fafadlian.github.io/cerdas-cemas/ (once Pages is on)
+- Live site: https://fafadlian.github.io/cerdas-cemas/
 - All game text is in Bahasa Indonesia, casual tone.
 - I mainly work in Python and SQL, so explain JavaScript choices briefly.
 
