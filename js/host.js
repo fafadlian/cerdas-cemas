@@ -2,6 +2,7 @@
 // answers private until the reveal, and applies the rules.
 //
 // Phases: lobby > intro > (card) > (bet) > question > reveal > (cards) > board
+//         Tebak Buta uses "blind" and then "unmask" in place of "question".
 //         ... and podium at the end.
 import { SETTINGS } from "./config.js";
 import { buildGame, prepareQuestion, ranking, scoreQuestion } from "./rules.js";
@@ -102,9 +103,19 @@ export function createHost({ store, bank, rng = Math.random, settings = SETTINGS
   function ask() {
     const cards = current.cards;
     const cardPlayers = Object.fromEntries(players().map((p) => [p.id, cards[p.id] ? { ...p, card: false } : p]));
-    timed("question", stepId(), settings.seconds[step().type], players().map((p) => p.id),
-      { question: current.shown, cardsOn: Object.keys(cards), players: cardPlayers },
-      (answers, clock) => reveal(answers, clock));
+    const blind = step().type === "buta";
+    // In Tebak Buta the phones get the options now and the question text later.
+    const question = blind ? { ...current.shown, text: "" } : current.shown;
+    timed(blind ? "blind" : "question", stepId(), settings.seconds[step().type], players().map((p) => p.id),
+      { question, cardsOn: Object.keys(cards), players: cardPlayers },
+      (answers, clock) => (blind ? unmask(answers, clock) : reveal(answers, clock)));
+  }
+
+  /** Shows the question once every blind pick is locked, and waits for the host. */
+  function unmask(answers, clock) {
+    current.finish = () => reveal(answers, clock);
+    const picks = Object.fromEntries(Object.entries(answers).map(([pid, a]) => [pid, a.value]));
+    store.updateRoom({ phase: "unmask", question: current.shown, picks });
   }
 
   function reveal(answers, clock) {
@@ -130,6 +141,7 @@ export function createHost({ store, bank, rng = Math.random, settings = SETTINGS
     /** The host's "continue" button. Ignored while a clock is running. */
     next() {
       if (room.phase === "intro") return beforeQuestion();
+      if (room.phase === "unmask") return current.finish();
       if (room.phase === "reveal" && Object.values(room.reveal.results).some((r) => r.card)) {
         return store.updateRoom({ phase: "cards" });
       }

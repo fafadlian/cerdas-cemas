@@ -14,8 +14,11 @@ const TYPE = {
   trivia: { title: "Trivia", rule: "Pilih jawaban yang benar. Makin cepat, makin banyak poinnya." },
   kira: { title: "Kira-kira", rule: "Tebak angkanya. Yang paling dekat dapat poin paling banyak." },
   suara: { title: "Suara Terbanyak", rule: "Pilih jawaban yang menurutmu bakal dipilih paling banyak orang." },
+  buta: { title: "Tebak Buta", rule: "Pilih jawaban dulu, soalnya baru muncul belakangan. Murni hoki, tidak bisa ganti." },
   taruhan: { title: "Taruhan", rule: "Lihat kategorinya, pasang taruhan, baru soalnya keluar. Salah berarti hilang." },
 };
+
+const FINAL_SIZE = Object.keys(TYPE).length; // one question of each type
 
 const button = (action, label, extra = "") => `<button class="btn ${extra}" data-do="${action}">${label}</button>`;
 const forHost = (ui, label) => (ui.isHost ? button("next", label) : `<p class="muted center">Nunggu host lanjut...</p>`);
@@ -40,9 +43,9 @@ export function home(ui) {
 
 function mixText(mix) {
   const parts = Object.entries(TYPE).filter(([t]) => mix[t]).map(([t, { title }]) => `${mix[t]} ${title}`);
-  return parts.concat(mix.final ? ["4 Babak Final"] : []).join(", ") || "Belum ada soal";
+  return parts.concat(mix.final ? [`${FINAL_SIZE} Babak Final`] : []).join(", ") || "Belum ada soal";
 }
-const mixTotal = (m) => m.trivia + m.kira + m.suara + m.taruhan + (m.final ? 4 : 0);
+const mixTotal = (m) => m.trivia + m.kira + m.suara + m.buta + m.taruhan + (m.final ? FINAL_SIZE : 0);
 
 function mixEditor(ui) {
   const limits = mixLimits(ui.bank, ui.mix.final);
@@ -69,7 +72,7 @@ export function intro(room, ui) {
   const { final, type, number, size } = room.round;
   const title = final ? "Babak Final" : TYPE[type].title;
   const rule = final ? "Tiap orang pegang satu Kartu Dobel. Pakai di soal pilihanmu. Benar, skormu dobel. Salah, tinggal separuh." : TYPE[type].rule;
-  const foot = final ? `${size} soal. Kartu yang belum dipakai otomatis jatuh di soal terakhir.` : `${size} soal, ${SETTINGS.seconds[type]} detik per soal`;
+  const foot = final ? `${size} soal. Kartu yang belum dipakai otomatis jatuh di soal terakhir.` : `${size} soal, ${SETTINGS.seconds[type]} detik ${type === "buta" ? "buat memilih" : "per soal"}`;
   return `<section class="screen navy"><div class="grow mid">${icon(final ? "kartu" : ROUND_ICONS[type], 104)}
     <p class="muted">Babak ${number}</p><h1 class="huge">${title}</h1><p class="sub">${rule}</p></div>
     <p class="muted">${foot}</p>${forHost(ui, "Mulai babak")}</section>`;
@@ -112,7 +115,6 @@ export function question(room, ui) {
   const q = room.question;
   const sent = ui.sent[room.stepId];
   const locked = sent !== undefined;
-  const cardOn = room.cardsOn.includes(ui.me) ? `<p class="badge">${icon("kartu", 22)}Kartu Dobel aktif</p>` : "";
   // Keeps the room the "locked" line needs, so options don't jump on tap.
   const hold = `<p class="muted with-icon hold" aria-hidden="true">${waitText(room)}</p>`;
   let body;
@@ -129,7 +131,31 @@ export function question(room, ui) {
     body = `<div class="grow"></div><div class="tiles ${byName ? "two" : ""}">${tiles}</div>${locked ? waiting(room) : hold}`;
   }
   const hint = q.type === "suara" ? "Pilih yang menurutmu paling banyak dipilih." : q.context;
-  return `<section class="screen">${clockBar(room)}${cardOn}<h2 class="q">${esc(q.text)}</h2>${hint ? `<p class="muted">${esc(hint)}</p>` : ""}${body}</section>`;
+  return `<section class="screen">${clockBar(room)}${cardBadge(room, ui)}<h2 class="q">${esc(q.text)}</h2>${hint ? `<p class="muted">${esc(hint)}</p>` : ""}${body}</section>`;
+}
+
+/** Option rows for Tebak Buta: `mine` is filled in, `picks` adds player icons. */
+function blindTiles(room, mine, picks) {
+  return `<div class="tiles">${room.question.options.map((o, i) => {
+    const who = Object.values(room.players).filter((p) => picks?.[p.id] === i);
+    const inner = `<i>${"ABCD"[i]}</i><span class="grow">${esc(o.label)}</span><span class="who">${who.map((p) => `<span title="${esc(p.name)}">${icon(p.icon, 20)}</span>`).join("")}</span>`;
+    return picks ? `<div class="tile ${mine === i ? "on" : ""}">${inner}</div>`
+      : `<button class="tile ${mine === i ? "on" : ""}" data-do="pick" data-i="${i}" ${mine !== undefined ? "disabled" : ""}>${inner}</button>`;
+  }).join("")}</div>`;
+}
+const cardBadge = (room, ui) => (room.cardsOn.includes(ui.me) ? `<p class="badge">${icon("kartu", 22)}Kartu Dobel aktif</p>` : "");
+
+export function blind(room, ui) {
+  const sent = ui.sent[room.stepId];
+  return `<section class="screen">${clockBar(room)}${cardBadge(room, ui)}<p class="muted">Kategori: ${esc(room.teaser.category)}</p><h2 class="q">Soalnya masih rahasia. Jawabannya yang mana?</h2>
+    <div class="grow mid center-items">${icon("buta", 110)}</div>${blindTiles(room, sent)}
+    ${sent !== undefined ? waiting(room) : `<p class="muted with-icon hold" aria-hidden="true">${waitText(room)}</p>`}</section>`;
+}
+
+export function unmask(room, ui) {
+  const mine = room.picks[ui.me];
+  return `<section class="screen"><p class="muted with-icon">${icon("buta", 22)}Ternyata soalnya</p>${cardBadge(room, ui)}<h2 class="q">${esc(room.question.text)}</h2>
+    <div class="grow"></div>${blindTiles(room, mine, room.picks)}<p class="sub">${mine === undefined ? "Kamu tidak sempat memilih." : "Hoki atau tidak, nih?"}</p>${forHost(ui, "Buka jawaban")}</section>`;
 }
 
 // ------------------------------------------------------------------- results
@@ -142,6 +168,7 @@ function myResult(room, ui) {
   const say = r.value === null ? "Kamu tidak menjawab."
     : room.question.type === "kira" ? (r.rank === 0 ? "Kamu paling dekat." : `Kamu terdekat ke-${r.rank + 1}.`)
     : room.question.type === "suara" ? (r.correct ? "Kamu sepikiran sama yang lain." : "Pilihanmu kalah suara.")
+    : room.question.type === "buta" ? (r.correct ? "Hoki! Tebakan butamu kena." : "Belum hoki.")
     : r.correct ? "Kamu benar." : "Kamu salah.";
   const stake = r.bet ? ` Taruhanmu ${fmt(r.bet)}.` : "";
   return `<p class="mine"><b>${say}</b>${stake}<strong>${signed(r.points)} poin</strong></p>`;

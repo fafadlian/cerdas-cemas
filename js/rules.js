@@ -2,6 +2,9 @@
 // Think of this file as a Python module of pure functions.
 import { SETTINGS } from "./config.js";
 
+/** Every question type, in the order Babak Final asks them. */
+export const TYPES = ["trivia", "kira", "suara", "buta", "taruhan"];
+
 /** Fisher-Yates shuffle that returns a new list. */
 export function shuffle(list, rng = Math.random) {
   const out = [...list];
@@ -18,7 +21,7 @@ const countType = (bank, type) => bank.filter((q) => q.type === type).length;
 export function mixLimits(bank, final) {
   const reserve = final ? 1 : 0;
   return Object.fromEntries(
-    ["trivia", "kira", "suara", "taruhan"].map((t) => [t, Math.max(0, countType(bank, t) - reserve)]),
+    TYPES.map((t) => [t, Math.max(0, countType(bank, t) - reserve)]),
   );
 }
 
@@ -31,7 +34,7 @@ export function buildGame(bank, mix, playerCount, rng = Math.random, settings = 
   const limits = mixLimits(bank, mix.final);
   const count = (t) => (t === "suara" && !canVote ? 0 : Math.min(mix[t] ?? 0, limits[t]));
   const pile = {};
-  for (const t of ["trivia", "kira", "suara", "taruhan"]) {
+  for (const t of TYPES) {
     pile[t] = shuffle(bank.filter((q) => q.type === t), rng);
   }
 
@@ -40,6 +43,7 @@ export function buildGame(bank, mix, playerCount, rng = Math.random, settings = 
     ["trivia", firstTrivia],
     ["kira", count("kira")],
     ["suara", count("suara")],
+    ["buta", count("buta")],
     ["trivia", count("trivia") - firstTrivia],
     ["taruhan", count("taruhan")],
   ].filter(([, n]) => n > 0);
@@ -49,7 +53,7 @@ export function buildGame(bank, mix, playerCount, rng = Math.random, settings = 
     for (let i = 0; i < n; i++) steps.push({ round, type, final: false, last: false, question: pile[type].pop() });
   });
   if (mix.final) {
-    const types = ["trivia", "kira", "suara", "taruhan"].filter((t) => pile[t].length && (t !== "suara" || canVote));
+    const types = TYPES.filter((t) => pile[t].length && (t !== "suara" || canVote));
     types.forEach((type, i) =>
       steps.push({ round: blocks.length, type, final: true, last: i === types.length - 1, question: pile[type].pop() }),
     );
@@ -104,6 +108,14 @@ function scoreTrivia(answers, secret, clock, settings) {
   return out;
 }
 
+/** Tebak Buta: the pick was made blind, so there is no speed bonus. */
+function scoreButa(answers, secret, settings) {
+  return Object.fromEntries(Object.entries(answers).map(([id, a]) => {
+    const correct = a.value === secret.answer;
+    return [id, { correct, points: correct ? settings.buta.points : 0 }];
+  }));
+}
+
 function scoreKira(answers, secret, playerCount, settings) {
   const { byRank, closeBonus, closeWithin } = settings.kira;
   const gap = (a) => Math.abs(a.value - secret.answer);
@@ -145,6 +157,7 @@ export function scoreQuestion({ shown, secret, players, answers, bets = {}, card
   let raw = {}, tally = null, winners = null;
   // Taruhan only uses `correct` from here; its points come from the bet below.
   if (shown.type === "trivia" || shown.type === "taruhan") raw = scoreTrivia(answers, secret, clock, settings);
+  if (shown.type === "buta") raw = scoreButa(answers, secret, settings);
   if (shown.type === "kira") raw = scoreKira(answers, secret, players.length, settings);
   if (shown.type === "suara") {
     ({ results: raw, tally, winners } = scoreSuara(answers, shown.options.length, settings));

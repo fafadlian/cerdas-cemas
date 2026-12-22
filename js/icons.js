@@ -5,6 +5,7 @@ const SHAPES = {
   pensil: `<g transform="rotate(45 32 32)"><path d="M25 16h14v28H25z" fill="currentColor"/><path d="M25 46h14l-7 15z" fill="var(--k)"/><path d="M29.5 55.5h5L32 61z" fill="currentColor"/><path d="M25 14V7a4 4 0 014-4h6a4 4 0 014 4v7z" fill="#d3202f"/></g>`,
   garis: `<g transform="rotate(-45 32 32)"><rect x="1" y="20" width="62" height="24" rx="3" fill="currentColor"/><path d="M10 20v8M19 20v12M28 20v8M46 20v8M55 20v12" stroke="var(--c)" stroke-width="3"/><path d="M37 14v22" stroke="#d3202f" stroke-width="4"/></g>`,
   suara: `<path d="M20 6h24v24H20z" fill="var(--k)"/><path d="M26 17l5 5 8-10" fill="none" stroke="#d3202f" stroke-width="4"/><path d="M6 28h52v9H6zM10 40h44v15a3 3 0 01-3 3H13a3 3 0 01-3-3z" fill="currentColor"/>`,
+  buta: `<path d="M5 24c12 17 42 17 54 0" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><path d="M12 35l-6 9M23 41l-3 11M41 41l3 11M52 35l6 9" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M32 42v13" stroke="#d3202f" stroke-width="6" stroke-linecap="round"/>`,
   koin: `<rect x="6" y="48" width="34" height="10" rx="4" fill="currentColor"/><rect x="9" y="35" width="34" height="10" rx="4" fill="currentColor"/><rect x="6" y="22" width="34" height="10" rx="4" fill="currentColor"/><circle cx="46" cy="18" r="15" fill="var(--c)"/><circle cx="46" cy="18" r="12" fill="#d3202f"/>`,
   kunci: `<path d="M21 30V20a11 11 0 0122 0v10" fill="none" stroke="currentColor" stroke-width="6"/><rect x="12" y="28" width="40" height="30" rx="5" fill="currentColor"/><circle cx="32" cy="43" r="5" fill="#d3202f"/>`,
   buku: `<path d="M30 17C24 12 14 11 4 13v38c10-2 20-1 26 4z" fill="currentColor"/><path d="M34 17c6-5 16-6 26-4v38c-10-2-20-1-26 4z" fill="var(--k)"/><path d="M44 11h8v20l-4-4-4 4z" fill="#d3202f"/>`,
@@ -29,7 +30,7 @@ export const PLAYER_ICONS = [
 ];
 
 export const ROUND_ICONS = {
-  trivia: "pensil", kira: "garis", suara: "suara", taruhan: "koin", final: "kartu",
+  trivia: "pensil", kira: "garis", suara: "suara", buta: "buta", taruhan: "koin", final: "kartu",
 };
 
 /** Returns the SVG markup for one icon. */

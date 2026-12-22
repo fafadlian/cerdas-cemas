@@ -18,7 +18,8 @@ its own look: don't copy Kahoot or any real show's branding.
 - Questions show on every phone. A TV/laptop display is optional.
 - The host can play too, so never show the host answers early.
 - Default game: 5 trivia, 3 Kira-kira, 3 Suara Terbanyak, 3 trivia,
-  1 Taruhan, then Babak Final. The host can change the mix.
+  1 Taruhan, then Babak Final. Two Tebak Buta come after Suara Terbanyak.
+  That makes 22 questions. The host can change the mix.
 
 ## Rounds (starting values, tune after playtesting)
 - Trivia: 4 options, 20 seconds. Correct = 500 + up to 500 for speed.
@@ -26,6 +27,8 @@ its own look: don't copy Kahoot or any real show's branding.
   within 5%. Reveal all guesses on a number line, with the source.
 - Suara Terbanyak: pick what most people will pick. The most popular
   answer scores, and ties all count. Needs 4+ players.
+- Tebak Buta: see the category and four answers, lock one, and only then
+  see the question. Pure luck, no switching. Right scores a flat 1,000.
 - Taruhan: see the category, bet up to half your points (minimum 100,
   even at zero). Right wins the bet, wrong loses it. Never go below 0.
 - Babak Final: one question of each type. Everyone has one Kartu Dobel and

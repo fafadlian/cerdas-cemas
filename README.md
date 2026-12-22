@@ -23,6 +23,7 @@ faster while testing.
 | Trivia | Four options, 20 seconds. Faster correct answers score more. |
 | Kira-kira | Guess a number. The closest guess scores most. |
 | Suara Terbanyak | Pick what you think most people will pick. |
+| Tebak Buta | Pick an answer before you see the question. Pure luck. |
 | Taruhan | See the category, bet some of your points, then answer. |
 | Babak Final | One question of each type, and one double-or-half card each. |
 

@@ -25,6 +25,7 @@ a { color: inherit; }
 .navy { background: var(--navy); color: #fff; --c: var(--navy); }
 .grow { flex: 1; }
 .mid { display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.center-items { align-items: center; }
 .center { text-align: center; }
 .between { display: flex; justify-content: space-between; }
 .with-icon { display: flex; align-items: center; gap: 10px; }

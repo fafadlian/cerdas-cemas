@@ -16,6 +16,11 @@ test("trivia: 500 plus up to 500 for speed", () => {
   assert.deepEqual([r.p0.after, r.p1.after, r.p2.after, r.p3.after], [1000, 750, 500, 0]);
 });
 
+test("tebak buta: flat points for a lucky pick, whatever the speed", () => {
+  const { results: r } = score("buta", { answer: 2 }, people(0, 0, 0), { p0: at(2, 0), p1: at(2, 19000), p2: at(0) });
+  assert.deepEqual([r.p0.after, r.p1.after, r.p2.after], [1000, 1000, 0]);
+});
+
 test("kira-kira: points by closeness, bonus within 5%, equal gaps share a rank", () => {
   const { results: r } = score("kira", { answer: 100 }, people(0, 0, 0, 0, 0, 0),
     { p0: at(105), p1: at(95), p2: at(120), p3: at(150), p4: at(1000) });
@@ -50,11 +55,11 @@ test("Kartu Dobel: doubles or halves in place of the usual points", () => {
   assert.deepEqual(["p0", "p1", "p2"].map((p) => r[p].after), [6000, 1500, 1500]);
 });
 
-test("default game: 15 questions in order, then a final with one of each type", () => {
+test("default game: 17 questions in order, then a final with one of each type", () => {
   const steps = buildGame(QUESTIONS, SETTINGS.mix, 6);
   assert.equal(steps.map((s) => s.type[0] + (s.final ? "!" : "")).join(" "),
-    "t t t t t k k k s s s t t t t t! k! s! t!");
-  assert.equal(new Set(steps.map((s) => s.question.id)).size, 19);
+    "t t t t t k k k s s s b b t t t t t! k! s! b! t!");
+  assert.equal(new Set(steps.map((s) => s.question.id)).size, 22);
   assert.ok(buildGame(QUESTIONS, SETTINGS.mix, 3).every((s) => s.type !== "suara"));
 });
 
@@ -62,7 +67,7 @@ test("phones never receive the answer with the question", () => {
   for (const q of QUESTIONS) {
     const { shown, secret } = prepareQuestion(q, people(0, 0, 0, 0));
     assert.deepEqual(Object.keys(shown).filter((k) => ["answer", "fact", "source"].includes(k)), []);
-    if (["trivia", "taruhan"].includes(q.type)) assert.equal(shown.options[secret.answer].label, q.answer);
+    if (["trivia", "buta", "taruhan"].includes(q.type)) assert.equal(shown.options[secret.answer].label, q.answer);
   }
 });
 

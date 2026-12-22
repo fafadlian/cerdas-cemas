@@ -4,6 +4,8 @@
 //           "kira"    : `answer` is a number, `unit` is shown after it
 //           "suara"   : no right answer; use `options`, or `players: true` to
 //                       let people vote for each other
+//           "buta"    : like trivia, but people pick an answer before they
+//                       see `text`, so make the options intriguing on their own
 //           "taruhan" : like trivia, but players bet on `category` first
 // fact      one short line shown at the reveal
 // source    where the fact was checked, and the year of that source or data
@@ -145,6 +147,40 @@ export const QUESTIONS = [
     id: "s-kondangan", type: "suara", category: "Kebiasaan",
     text: "Apa yang pertama kali dicari waktu kondangan?",
     options: ["Tempat duduk", "Makanan", "Pengantinnya", "Teman yang kenal"],
+  },
+
+  // ------------------------------------------------------------ Tebak Buta
+  {
+    id: "g-gurita", type: "buta", category: "Hewan",
+    text: "Gurita punya berapa jantung?",
+    options: ["1", "2", "3", "9"],
+    answer: "3",
+    fact: "Dua untuk insang, satu untuk seluruh badan.",
+    source: { name: "Smithsonian Magazine", year: 2024, url: "https://www.smithsonianmag.com/science-nature/ten-wild-facts-about-octopuses-they-have-three-hearts-big-brains-and-blue-blood-7625828/" },
+  },
+  {
+    id: "g-rawon", type: "buta", category: "Makanan",
+    text: "Makanan mana yang kuahnya hitam karena kluwek?",
+    options: ["Soto", "Gudeg", "Rawon", "Opor"],
+    answer: "Rawon",
+    fact: "Kluwek adalah biji pohon kepayang.",
+    source: { name: "detikJatim", year: 2025, url: "https://www.detik.com/jatim/kuliner/d-8280237/rawon-surabaya-kuliner-ikonik-jawa-timur-yang-bertahan-sejak-abad-kuno" },
+  },
+  {
+    id: "g-pemilu", type: "buta", category: "Sejarah",
+    text: "Tahun berapa pemilu pertama di Indonesia?",
+    options: ["1945", "1950", "1955", "1971"],
+    answer: "1955",
+    fact: "Dua tahap: DPR pada 29 September, Konstituante pada 15 Desember.",
+    source: { name: "ANTARA, dari arsip ANRI", year: 2024, url: "https://www.antaranews.com/berita/3963720/anri-kisahkan-pemilu-pertama-tahun-1955-berdasarkan-dokumentasi-arsip" },
+  },
+  {
+    id: "g-kaa", type: "buta", category: "Sejarah",
+    text: "Di kota mana Konferensi Asia Afrika 1955 digelar?",
+    options: ["Jakarta", "Bandung", "Yogyakarta", "Surabaya"],
+    answer: "Bandung",
+    fact: "Tempatnya di Gedung Merdeka.",
+    source: { name: "ANTARA", year: 2024, url: "https://jabar.antaranews.com/berita/509922/spektrum-gedung-merdeka-saksi-kebangkitan-kemerdekaan-bangsa-asia-afrika?page=all" },
   },
 
   // --------------------------------------------------------------- Taruhan

@@ -4,12 +4,12 @@ import { maxBet } from "./rules.js";
 
 // skill: chance of knowing a trivia answer. spread: how wild the guesses are.
 // pace: seconds before answering. nerve: 0 bets the minimum, 1 the maximum.
-// card: which final question (1 to 4) they save Kartu Dobel for.
+// card: which final question (1 to 5) they save Kartu Dobel for.
 export const BOTS = [
   { id: "bot-ucup", name: "Ucup", skill: 0.45, spread: 0.45, pace: [1.5, 4], nerve: 0.8, card: 1 }, // fast, careless
   { id: "bot-sari", name: "Sari", skill: 0.8, spread: 0.12, pace: [6, 11], nerve: 0.4, card: 3 }, // slow, accurate
   { id: "bot-tika", name: "Tika", skill: 0.65, spread: 0.2, pace: [3, 7], nerve: 0.6, card: 2 }, // solid all round
-  { id: "bot-bayu", name: "Bayu", skill: 0.5, spread: 0.7, pace: [2, 6], nerve: 1, card: 4 }, // all or nothing
+  { id: "bot-bayu", name: "Bayu", skill: 0.5, spread: 0.7, pace: [2, 6], nerve: 1, card: 5 }, // all or nothing
   { id: "bot-rini", name: "Rini", skill: 0.55, spread: 0.25, pace: [4, 9], nerve: 0.1, card: 2 }, // plays it safe
 ];
 
@@ -34,6 +34,7 @@ export function runBots({ store, host, bots = BOTS, rng = Math.random }) {
       const top = maxBet(me.score);
       return Math.round(100 + (top - 100) * bot.nerve * (0.7 + 0.3 * rng()));
     }
+    if (room.phase === "blind") return Math.floor(rng() * room.question.options.length);
     const { shown, secret } = host.peek();
     if (shown.type === "kira") return humanNumber(secret.answer * Math.exp(bell(rng) * bot.spread), rng);
     const n = shown.options.length;
@@ -47,7 +48,7 @@ export function runBots({ store, host, bots = BOTS, rng = Math.random }) {
   }
 
   const stop = store.watchRoom((room) => {
-    if (!["card", "bet", "question"].includes(room.phase) || room.stepId === seen) return;
+    if (!["card", "bet", "blind", "question"].includes(room.phase) || room.stepId === seen) return;
     seen = room.stepId;
     for (const bot of bots) {
       if (!room.expected.includes(bot.id)) continue;
