@@ -201,3 +201,54 @@ export const QUESTIONS = [
     source: { name: "NASA", year: 2026, url: "https://science.nasa.gov/venus/venus-facts/" },
   },
 ];
+
+// The optional demo before a real game. These are always asked in this order,
+// one per round type, and never appear in a real game. `final: true` shows how
+// Kartu Dobel works.
+export const DEMO_QUESTIONS = [
+  {
+    id: "d-yen", type: "trivia", category: "Umum",
+    text: "Apa nama mata uang Jepang?",
+    options: ["Won", "Yen", "Yuan", "Baht"],
+    answer: "Yen",
+    fact: "Dipakai resmi sejak 1871.",
+    source: { name: "Wikipedia, Japanese yen", year: 2026, url: "https://en.wikipedia.org/wiki/Japanese_yen" },
+  },
+  {
+    id: "d-piano", type: "kira", category: "Musik",
+    text: "Ada berapa tuts di piano standar?",
+    context: "Tuts putih dan hitam dihitung semua.",
+    answer: 88, unit: "tuts",
+    fact: "52 putih dan 36 hitam.",
+    source: { name: "Classic FM", year: 2026, url: "https://classicfm.com/discover-music/instruments/piano/why-pianos-have-88-keys/" },
+  },
+  {
+    id: "d-mi", type: "suara", category: "Kebiasaan",
+    text: "Kapan mi instan rasanya paling enak?",
+    options: ["Tengah malam", "Pas hujan", "Akhir bulan", "Habis berenang"],
+  },
+  {
+    id: "d-sapi", type: "buta", category: "Hewan",
+    text: "Hewan mana yang lambungnya punya empat ruang?",
+    options: ["Kucing", "Ayam", "Sapi", "Kuda"],
+    answer: "Sapi",
+    fact: "Namanya rumen, retikulum, omasum, dan abomasum.",
+    source: { name: "University of Minnesota Extension", year: 2021, url: "https://extension.umn.edu/dairy-nutrition/ruminant-digestive-system" },
+  },
+  {
+    id: "d-merkurius", type: "taruhan", category: "Antariksa",
+    text: "Planet mana yang paling dekat dengan Matahari?",
+    options: ["Venus", "Merkurius", "Mars", "Bumi"],
+    answer: "Merkurius",
+    fact: "Merkurius juga planet terkecil di tata surya.",
+    source: { name: "NASA", year: 2026, url: "https://science.nasa.gov/mercury/" },
+  },
+  {
+    id: "d-asia", type: "trivia", category: "Geografi", final: true,
+    text: "Benua mana yang paling luas?",
+    options: ["Afrika", "Asia", "Amerika Utara", "Eropa"],
+    answer: "Asia",
+    fact: "Urutan berikutnya: Afrika, lalu Amerika Utara.",
+    source: { name: "National Geographic", year: 2026, url: "https://education.nationalgeographic.org/resource/Continent/" },
+  },
+];

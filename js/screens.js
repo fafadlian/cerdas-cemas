@@ -22,10 +22,11 @@ const FINAL_SIZE = Object.keys(TYPE).length; // one question of each type
 
 const button = (action, label, extra = "") => `<button class="btn ${extra}" data-do="${action}">${label}</button>`;
 const forHost = (ui, label) => (ui.isHost ? button("next", label) : `<p class="muted center">Nunggu host lanjut...</p>`);
+const skipDemo = (room, ui) => (room.demo && ui.isHost ? `<button class="link" data-do="skip-demo">Lewati demo</button>` : "");
 const muteButton = () => `<button class="link" data-do="mute">${isMuted() ? "Nyalakan suara" : "Matikan suara"}</button>`;
 
 function clockBar(room) {
-  const label = room.round.final ? `Babak Final, ${room.finalStep} dari ${room.round.size}` : `${TYPE[room.teaser.type].title}, ${room.index + 1} dari ${room.total}`;
+  const label = room.demo ? `Demo, ${room.index + 1} dari ${room.total}` : room.round.final ? `Babak Final, ${room.finalStep} dari ${room.round.size}` : `${TYPE[room.teaser.type].title}, ${room.index + 1} dari ${room.total}`;
   const ticks = Array.from({ length: 41 }, (_, i) => `<path d="M${1.5 + i * 8.45} 0v${i % 5 ? 9 : 17}"/>`).join("");
   return `<div class="top"><span>${icon(room.phase === "card" ? "kartu" : ROUND_ICONS[room.teaser.type], 22)}${label}</span><b id="secs"></b></div>
     <svg class="clock" id="clock" viewBox="0 0 341 18" aria-hidden="true">${ticks}</svg>`;
@@ -63,6 +64,7 @@ export function lobby(room, ui) {
     <div class="grow"></div>
     <div><b>${n} soal</b><p class="muted">${mixText(ui.mix)}</p>
     <button class="link" data-do="edit-mix">${ui.editMix ? "Selesai" : "Ubah susunan"}</button> ${muteButton()}</div>
+    ${ui.isHost && !ui.editMix ? button("start-demo", `Coba demo dulu, ${ui.demoSize} soal`, "grey") : ""}
     ${ui.isHost ? `<button class="btn" data-do="start" ${n ? "" : "disabled"}>Mulai</button>` : ""}</section>`;
 }
 
@@ -72,10 +74,10 @@ export function intro(room, ui) {
   const { final, type, number, size } = room.round;
   const title = final ? "Babak Final" : TYPE[type].title;
   const rule = final ? "Tiap orang pegang satu Kartu Dobel. Pakai di soal pilihanmu, kecuali Taruhan. Benar, skormu dobel. Salah, tinggal separuh." : TYPE[type].rule;
-  const foot = final ? `${size} soal. Kartu yang tidak dipakai sebelum Taruhan hangus.` : `${size} soal, ${SETTINGS.seconds[type]} detik ${type === "buta" ? "buat memilih" : "per soal"}`;
+  const foot = room.demo ? "Cuma latihan, poinnya tidak dihitung." : final ? `${size} soal. Kartu yang tidak dipakai sebelum Taruhan hangus.` : `${size} soal, ${SETTINGS.seconds[type]} detik ${type === "buta" ? "buat memilih" : "per soal"}`;
   return `<section class="screen navy"><div class="grow mid">${icon(final ? "kartu" : ROUND_ICONS[type], 104)}
-    <p class="muted">Babak ${number}</p><h1 class="huge">${title}</h1><p class="sub">${rule}</p></div>
-    <p class="muted">${foot}</p>${forHost(ui, "Mulai babak")}</section>`;
+    <p class="muted">${room.demo ? `Demo ${room.index + 1} dari ${room.total}` : `Babak ${number}`}</p><h1 class="huge">${title}</h1><p class="sub">${rule}</p></div>
+    <p class="muted">${foot}</p>${forHost(ui, room.demo ? "Coba" : "Mulai babak")}${room.demo && ui.isHost ? `<div class="center">${skipDemo(room, ui)}</div>` : ""}</section>`;
 }
 
 export function card(room, ui) {
@@ -240,9 +242,9 @@ export function cards(room, ui) {
 export function board(room, ui) {
   const list = ranking(Object.values(room.players));
   const last = room.index + 1 === room.total;
-  return `<section class="screen navy"><h1>Papan skor</h1><p class="muted">Setelah soal ${room.index + 1} dari ${room.total}</p>
+  return `<section class="screen navy"><h1>Papan skor</h1><p class="muted">${room.demo ? "Demo, setelah" : "Setelah"} soal ${room.index + 1} dari ${room.total}</p>
     <ol class="board ${list.length > 7 ? "tight" : ""}">${list.map((p) => `<li data-id="${esc(p.id)}" class="${p.id === ui.me ? "me" : ""}"><b>${p.place}</b>${icon(p.icon, 26)}<span class="grow with-icon">${esc(p.name)}${p.card ? icon("kartu", 20) : ""}</span><b class="score" data-score="${p.score}">${fmt(p.score)}</b></li>`).join("")}</ol>
-    <div class="grow"></div>${forHost(ui, last ? "Lihat juara" : "Soal berikutnya")}<div class="center">${muteButton()}</div></section>`;
+    <div class="grow"></div>${forHost(ui, last ? "Lihat juara" : "Soal berikutnya")}<div class="center links">${muteButton()}${skipDemo(room, ui)}</div></section>`;
 }
 
 export function podium(room, ui) {
@@ -250,8 +252,8 @@ export function podium(room, ui) {
   const [a, b, c] = all;
   const champs = all.filter((p) => p.place === 1);
   const block = (p, spot) => p ? `<div class="block b${spot}">${icon(p.icon, 40)}<b>${esc(p.name)}</b><span>${fmt(p.score)}</span><div>${p.place}</div></div>` : "";
-  return `<section class="screen"><div class="with-icon">${icon("piala", 48)}<div><p class="muted">Juara</p><h1 class="late">${champs.map((p) => esc(p.name)).join(" & ")}</h1></div></div>
+  return `<section class="screen"><div class="with-icon">${icon("piala", 48)}<div><p class="muted">${room.demo ? "Juara demo" : "Juara"}</p><h1 class="late">${champs.map((p) => esc(p.name)).join(" & ")}</h1></div></div>
     <div class="podium">${block(b, 2)}${block(a, 1)}${block(c, 3)}</div>
     <div class="near">${all.slice(3).map((p) => `<div class="${p.id === ui.me ? "me" : ""}"><b class="place">${p.place}</b>${icon(p.icon, 22)}<span class="grow">${esc(p.name)}</span><b class="wide">${fmt(p.score)}</b></div>`).join("")}</div>
-    <div class="grow"></div>${ui.isHost ? button("next", "Main lagi") : ""}</section>`;
+    <div class="grow"></div>${room.demo ? `<p class="muted center">Demo selesai. Semua skor mulai dari nol lagi.</p>` : ""}${ui.isHost ? button("next", room.demo ? "Siap main beneran" : "Main lagi") : ""}</section>`;
 }

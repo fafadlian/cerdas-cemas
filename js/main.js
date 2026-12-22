@@ -5,7 +5,7 @@ import { runBots, BOTS } from "./bots.js";
 import { SETTINGS } from "./config.js";
 import { createHost } from "./host.js";
 import { PLAYER_ICONS } from "./icons.js";
-import { QUESTIONS } from "./questions.js";
+import { DEMO_QUESTIONS, QUESTIONS } from "./questions.js";
 import { clampBet, maxBet, mixLimits } from "./rules.js";
 import * as screens from "./screens.js";
 import * as sound from "./sound.js";
@@ -15,12 +15,12 @@ import { createLocalStore } from "./store-local.js";
 const speed = Math.max(1, Number(new URLSearchParams(location.search).get("speed")) || 1);
 const app = document.getElementById("app");
 const store = createLocalStore({ speed });
-const host = createHost({ store, bank: QUESTIONS });
+const host = createHost({ store, bank: QUESTIONS, demo: DEMO_QUESTIONS });
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // What only this phone knows: unsent input and what it already sent.
 const ui = {
-  me: "me", isHost: true, bank: QUESTIONS, name: "",
+  me: "me", isHost: true, bank: QUESTIONS, demoSize: DEMO_QUESTIONS.length, name: "",
   mix: { ...SETTINGS.mix }, editMix: false,
   sent: {}, typed: "", bet: 0, betAt: 0,
 };
@@ -131,6 +131,8 @@ function slideRows() {
 
 const actions = {
   start: () => { ui.editMix = false; host.start(ui.mix); },
+  "start-demo": () => host.startDemo(),
+  "skip-demo": () => host.skipDemo(),
   next: () => host.next(),
   mute: () => { sound.toggleMute(); document.querySelectorAll("[data-do=mute]").forEach((b) => (b.textContent = sound.isMuted() ? "Nyalakan suara" : "Matikan suara")); },
   "edit-mix": () => { ui.editMix = !ui.editMix; draw(false); },

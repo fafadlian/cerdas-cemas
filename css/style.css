@@ -27,6 +27,7 @@ a { color: inherit; }
 .mid { display: flex; flex-direction: column; justify-content: center; gap: 12px; }
 .center-items { align-items: center; }
 .center { text-align: center; }
+.links { display: flex; justify-content: center; gap: 24px; }
 .between { display: flex; justify-content: space-between; }
 .with-icon { display: flex; align-items: center; gap: 10px; }
 .muted { color: var(--mute); font-size: 16px; }

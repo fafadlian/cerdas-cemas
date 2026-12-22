@@ -61,6 +61,13 @@ export function buildGame(bank, mix, playerCount, rng = Math.random, settings = 
   return steps;
 }
 
+/** The demo: fixed questions in a fixed order, each with its own round intro. */
+export function buildDemo(questions, playerCount, settings = SETTINGS) {
+  return questions
+    .filter((q) => q.type !== "suara" || playerCount >= settings.minPlayersForVote)
+    .map((question, round) => ({ round, type: question.type, final: Boolean(question.final), last: false, question }));
+}
+
 /**
  * Splits a question into what phones may see and what stays with the host.
  * Options are shuffled here, so their order in questions.js does not matter.

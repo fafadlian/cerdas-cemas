@@ -5,11 +5,11 @@
 //         Tebak Buta uses "blind" and then "unmask" in place of "question".
 //         ... and podium at the end.
 import { SETTINGS } from "./config.js";
-import { buildGame, prepareQuestion, ranking, scoreQuestion } from "./rules.js";
+import { buildDemo, buildGame, prepareQuestion, ranking, scoreQuestion } from "./rules.js";
 
 const GRACE_MS = 250; // lets an answer sent at the last moment arrive
 
-export function createHost({ store, bank, rng = Math.random, settings = SETTINGS }) {
+export function createHost({ store, bank, demo = [], rng = Math.random, settings = SETTINGS }) {
   let room;
   store.watchRoom((r) => (room = r));
 
@@ -126,17 +126,25 @@ export function createHost({ store, bank, rng = Math.random, settings = SETTINGS
     store.updateRoom({ phase: "reveal", players: updated, reveal: { ...secret, ...scored } });
   }
 
+  function begin(list, isDemo) {
+    if (!list.length) return;
+    stopTimed();
+    steps = list;
+    index = 0;
+    game += 1; // keeps step ids unique across rematches
+    const reset = Object.fromEntries(players().map((p) => [p.id, { ...p, score: 0, card: false }]));
+    store.updateRoom({ players: reset, demo: isDemo });
+    openStep();
+  }
+
   return {
     /** Starts a new game with the given mix. */
-    start(mix) {
-      stopTimed();
-      steps = buildGame(bank, mix, players().length, rng, settings);
-      if (!steps.length) return;
-      index = 0;
-      game += 1; // keeps step ids unique across rematches
-      const reset = Object.fromEntries(players().map((p) => [p.id, { ...p, score: 0, card: false }]));
-      store.updateRoom({ players: reset });
-      openStep();
+    start: (mix) => begin(buildGame(bank, mix, players().length, rng, settings), false),
+    /** Starts the short demo. Its points are wiped when a real game starts. */
+    startDemo: () => begin(buildDemo(demo, players().length, settings), true),
+    /** Leaves the demo early, from an intro or the leaderboard. */
+    skipDemo() {
+      if (room.demo && ["intro", "board"].includes(room.phase)) store.updateRoom({ phase: "lobby" });
     },
     /** The host's "continue" button. Ignored while a clock is running. */
     next() {

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyCard, buildGame, clampBet, maxBet, prepareQuestion, ranking, scoreQuestion } from "../js/rules.js";
-import { QUESTIONS } from "../js/questions.js";
+import { applyCard, buildDemo, buildGame, clampBet, maxBet, prepareQuestion, ranking, scoreQuestion } from "../js/rules.js";
+import { DEMO_QUESTIONS, QUESTIONS } from "../js/questions.js";
 import { SETTINGS } from "../js/config.js";
 
 const people = (...scores) => scores.map((score, i) => ({ id: "p" + i, name: "P" + i, score }));
@@ -63,6 +63,13 @@ test("default game: 17 questions in order, then a final with one of each type", 
   assert.ok(buildGame(QUESTIONS, SETTINGS.mix, 3).every((s) => s.type !== "suara"));
 });
 
+test("the demo is always the same and shows every round type", () => {
+  const order = () => buildDemo(DEMO_QUESTIONS, 6).map((s) => s.question.id);
+  assert.deepEqual(order(), order());
+  assert.equal(new Set(DEMO_QUESTIONS.map((q) => q.type)).size, 5);
+  assert.ok(DEMO_QUESTIONS.some((q) => q.final));
+});
+
 test("phones never receive the answer with the question", () => {
   for (const q of QUESTIONS) {
     const { shown, secret } = prepareQuestion(q, people(0, 0, 0, 0));
@@ -72,8 +79,10 @@ test("phones never receive the answer with the question", () => {
 });
 
 test("question bank is complete", () => {
-  assert.equal(new Set(QUESTIONS.map((q) => q.id)).size, QUESTIONS.length);
-  for (const q of QUESTIONS) {
+  const all = [...QUESTIONS, ...DEMO_QUESTIONS];
+  assert.equal(new Set(all.map((q) => q.id)).size, all.length);
+  assert.equal(new Set(all.map((q) => q.text)).size, all.length);
+  for (const q of all) {
     if (q.type === "suara") { assert.ok(q.players || q.options.length === 4, q.id); continue; }
     assert.ok(q.source.name && q.source.url && q.source.year, q.id);
     if (q.type === "kira") assert.ok(Number.isFinite(q.answer) && q.unit && q.context, q.id);

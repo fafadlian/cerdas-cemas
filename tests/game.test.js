@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createLocalStore } from "../js/store-local.js";
 import { createHost } from "../js/host.js";
 import { BOTS, runBots } from "../js/bots.js";
-import { QUESTIONS } from "../js/questions.js";
+import { DEMO_QUESTIONS, QUESTIONS } from "../js/questions.js";
 import { SETTINGS } from "../js/config.js";
 
 async function play({ bots, mix = SETTINGS.mix, games = 1, idle = [] }) {
@@ -66,4 +66,39 @@ test("a rematch works, and so does a mix without the final", async () => {
   const { log } = await play({ bots: BOTS, mix, games: 2 });
   assert.equal(count(log, "question"), 6);
   assert.equal(count(log, "podium"), 2);
+});
+
+test("the demo ends at the podium, can be skipped, and leaves no points behind", async () => {
+  const store = createLocalStore({ speed: 400 });
+  const host = createHost({ store, bank: QUESTIONS, demo: DEMO_QUESTIONS });
+  for (const b of BOTS) await store.join({ id: b.id, name: b.name, icon: "tas" });
+  const stopBots = runBots({ store, host });
+  let room;
+  const asked = [];
+  await new Promise((resolve) => {
+    let last = "";
+    store.watchRoom((r) => {
+      room = r;
+      const key = r.phase + r.index;
+      if (key === last) return;
+      last = key;
+      if (r.phase === "reveal") asked.push(r.question.id);
+      if (r.phase === "podium") return resolve();
+      if (["intro", "unmask", "reveal", "cards", "board"].includes(r.phase)) setTimeout(() => host.next(), 1);
+    });
+    host.startDemo();
+  });
+  assert.deepEqual(asked, DEMO_QUESTIONS.map((q) => q.id));
+  assert.ok(Object.values(room.players).some((p) => p.score > 0));
+  stopBots();
+
+  host.startDemo();
+  assert.equal(room.demo, true);
+  host.skipDemo();
+  assert.equal(room.phase, "lobby");
+  host.start(SETTINGS.mix);
+  assert.equal(room.demo, false);
+  assert.ok(Object.values(room.players).every((p) => p.score === 0));
+  host.skipDemo();
+  assert.equal(room.phase, "intro", "a real game can't be skipped");
 });

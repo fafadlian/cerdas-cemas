@@ -27,11 +27,15 @@ faster while testing.
 | Taruhan | See the category, bet some of your points, then answer. |
 | Babak Final | One question of each type, and one double-or-half card each. |
 
+The waiting room also has an optional six-question demo ("Coba demo dulu") that
+shows each round once. It uses its own fixed questions, and its points don't
+count.
+
 ## Where things are
 
 | File | What it does |
 | --- | --- |
-| `js/questions.js` | The questions, with sources. Edit this to add more. |
+| `js/questions.js` | The questions, with sources, and the fixed demo set. Edit this to add more. |
 | `js/config.js` | Points, timers and the default mix. |
 | `js/rules.js` | Rounds and scoring, as plain functions with no screen or storage. |
 | `js/host.js` | Moves the game along and keeps answers private until the reveal. |

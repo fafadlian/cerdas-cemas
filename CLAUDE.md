@@ -16,6 +16,8 @@ its own look: don't copy Kahoot or any real show's branding.
 - Host creates a room; friends join by code or QR with just a name.
 - Up to 10 players per room, including the host.
 - Questions show on every phone. A TV/laptop display is optional.
+- Before a game, the host can start an optional demo: six fixed questions,
+  one per round type plus Kartu Dobel, that never appear in a real game.
 - The host can play too, so never show the host answers early.
 - Default game: 5 trivia, 3 Kira-kira, 3 Suara Terbanyak, 3 trivia,
   1 Taruhan, then Babak Final. Two Tebak Buta come after Suara Terbanyak.
