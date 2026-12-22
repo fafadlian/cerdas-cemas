@@ -1,9 +1,20 @@
 # Cerdas Cemas
 
-A live quiz for friends in the same room, played on phones. It is a playful
-take on old Indonesian school quiz shows: wooden desks, a scoreboard, a bell
-and a host who takes everything far too seriously. The game itself is in
-Bahasa Indonesia.
+A live quiz for friends in the same room, played on phones. The game is in
+Bahasa Indonesia, with a minimal look in school uniform colours.
+
+## Play the demo
+
+You play against five fake players, on one device and without internet
+accounts or Firebase. The browser needs a small local server, because it
+refuses to load JavaScript modules straight from disk:
+
+```
+python -m http.server 8000
+```
+
+Then open <http://localhost:8000>. Add `?speed=10` to run the clocks ten times
+faster while testing.
 
 ## Rounds
 
@@ -13,17 +24,29 @@ Bahasa Indonesia.
 | Kira-kira | Guess a number. The closest guess scores most. |
 | Suara Terbanyak | Pick what you think most people will pick. |
 | Taruhan | See the category, bet some of your points, then answer. |
+| Babak Final | One question of each type, and one double-or-half card each. |
+
+## Where things are
+
+| File | What it does |
+| --- | --- |
+| `js/questions.js` | The questions, with sources. Edit this to add more. |
+| `js/config.js` | Points, timers and the default mix. |
+| `js/rules.js` | Rounds and scoring, as plain functions with no screen or storage. |
+| `js/host.js` | Moves the game along and keeps answers private until the reveal. |
+| `js/store-local.js` | Where the data lives. Firebase will replace this file. |
+| `js/bots.js` | The five fake players. |
+| `js/screens.js`, `js/ruler.js` | What each screen looks like. |
+| `js/main.js` | Connects everything and handles taps. |
+
+`npm test` checks the rules and plays full simulated games. It needs Node 22
+and installs nothing.
 
 ## Status
 
-Early days: there is nothing to play yet.
-
-1. Local demo with fake players (next)
-2. Real rooms with Firebase
+1. Local demo with fake players: done
+2. Real rooms with Firebase: next
 3. Optional TV or laptop display
 4. More questions
 
-## Tech
-
-Plain HTML, CSS and JavaScript with no build step, to be hosted on GitHub
-Pages. Project rules and scoring details are in [CLAUDE.md](CLAUDE.md).
+Project rules and scoring details are in [CLAUDE.md](CLAUDE.md).

@@ -2,9 +2,10 @@
 
 ## What this is
 A live multiplayer quiz for friends, played on phones in the same room.
-Theme: a playful take on old Indonesian school quiz shows (wooden desks,
-scoreboard, bell, an overly serious host). It needs its own look: don't
-copy Kahoot or any real show's branding.
+Theme: a playful nod to Indonesian school quizzes (cerdas cermat), with a
+minimal look in school uniform colours: white, navy, red and grey. Simple
+school-item icons, a bell and a ruler. No characters or scenery. It needs
+its own look: don't copy Kahoot or any real show's branding.
 
 - Repo: github.com/fafadlian/cerdas-cemas
 - Live site: https://fafadlian.github.io/cerdas-cemas/ (once Pages is on)
@@ -17,7 +18,7 @@ copy Kahoot or any real show's branding.
 - Questions show on every phone. A TV/laptop display is optional.
 - The host can play too, so never show the host answers early.
 - Default game: 5 trivia, 3 Kira-kira, 3 Suara Terbanyak, 3 trivia,
-  1 Taruhan. The host can change the mix.
+  1 Taruhan, then Babak Final. The host can change the mix.
 
 ## Rounds (starting values, tune after playtesting)
 - Trivia: 4 options, 20 seconds. Correct = 500 + up to 500 for speed.
@@ -27,6 +28,10 @@ copy Kahoot or any real show's branding.
   answer scores, and ties all count. Needs 4+ players.
 - Taruhan: see the category, bet up to half your points (minimum 100,
   even at zero). Right wins the bet, wrong loses it. Never go below 0.
+- Babak Final: one question of each type. Everyone has one Kartu Dobel and
+  plays it once, before seeing the question. Right doubles the score (at
+  least +500), wrong halves it. On Kira-kira, right means the closest half.
+  An unplayed card lands on the last question and replaces the bet there.
 
 ## Tech
 - Plain HTML/CSS/JavaScript on GitHub Pages, no build step.

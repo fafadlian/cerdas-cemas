@@ -1,0 +1,63 @@
+// Plays whole games through the real storage, host and fake players.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createLocalStore } from "../js/store-local.js";
+import { createHost } from "../js/host.js";
+import { BOTS, runBots } from "../js/bots.js";
+import { QUESTIONS } from "../js/questions.js";
+import { SETTINGS } from "../js/config.js";
+
+async function play({ bots, mix = SETTINGS.mix, games = 1, idle = [] }) {
+  const store = createLocalStore({ speed: 400 });
+  const host = createHost({ store, bank: QUESTIONS });
+  for (const b of [...bots, ...idle]) await store.join({ id: b.id, name: b.name, icon: "tas" });
+  const stopBots = runBots({ store, host, bots });
+  const log = [];
+  let room;
+  await new Promise((resolve, reject) => {
+    let left = games, last = "";
+    store.watchRoom((r) => {
+      room = r;
+      try {
+        if (["intro", "card", "bet", "question"].includes(r.phase)) {
+          assert.equal(r.reveal, null, "reveal leaked in " + r.phase);
+        }
+        if (r.question) assert.ok(!("answer" in r.question) && !("source" in r.question));
+        for (const p of Object.values(r.players)) assert.ok(p.score >= 0 && Number.isInteger(p.score));
+      } catch (e) { reject(e); }
+      const key = r.phase + r.index + "/" + left;
+      if (key === last) return;
+      last = key;
+      log.push(r.phase);
+      if (r.phase === "podium" && --left === 0) return resolve();
+      if (["intro", "reveal", "cards", "board", "podium"].includes(r.phase)) setTimeout(() => host.next(), 1);
+      if (r.phase === "lobby" && left < games) setTimeout(() => host.start(mix), 1);
+    });
+    host.start(mix);
+  });
+  stopBots();
+  return { room, log };
+}
+const count = (log, phase) => log.filter((p) => p === phase).length;
+
+test("a full game with six players reaches the podium", async () => {
+  const { room, log } = await play({ bots: [...BOTS, { ...BOTS[0], id: "me", name: "Aku" }] });
+  assert.equal(count(log, "question"), 19);
+  assert.equal(count(log, "bet"), 2);
+  assert.equal(room.standings.length, 6);
+  assert.ok(Object.values(room.players).every((p) => p.card === false), "every card was used");
+});
+
+test("ten players, one of whom never answers", async () => {
+  const more = [1, 2, 3, 4].map((i) => ({ ...BOTS[i], id: "x" + i, name: "X" + i }));
+  const { room } = await play({ bots: [...BOTS, ...more], idle: [{ id: "afk", name: "Diam" }] });
+  assert.equal(room.standings.length, 10);
+  assert.equal(room.players.afk.score, 0);
+});
+
+test("a rematch works, and so does a mix without the final", async () => {
+  const mix = { trivia: 1, kira: 1, suara: 0, taruhan: 1, final: false };
+  const { log } = await play({ bots: BOTS, mix, games: 2 });
+  assert.equal(count(log, "question"), 6);
+  assert.equal(count(log, "podium"), 2);
+});

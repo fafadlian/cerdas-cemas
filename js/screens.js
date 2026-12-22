@@ -1,0 +1,207 @@
+// Draws the room as HTML. These functions only read the room and the player's
+// own unsent input (ui); they never touch storage, rules or answers.
+import { SETTINGS } from "./config.js";
+import { icon, ROUND_ICONS } from "./icons.js";
+import { maxBet, mixLimits, ranking } from "./rules.js";
+import { ruler } from "./ruler.js";
+import { isMuted } from "./sound.js";
+
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const fmt = (n) => n.toLocaleString("id-ID");
+const signed = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + fmt(Math.abs(n));
+
+const TYPE = {
+  trivia: { title: "Trivia", rule: "Pilih jawaban yang benar. Makin cepat, makin banyak poinnya." },
+  kira: { title: "Kira-kira", rule: "Tebak angkanya. Yang paling dekat dapat poin paling banyak." },
+  suara: { title: "Suara Terbanyak", rule: "Pilih jawaban yang menurutmu bakal dipilih paling banyak orang." },
+  taruhan: { title: "Taruhan", rule: "Lihat kategorinya, pasang taruhan, baru soalnya keluar. Salah berarti hilang." },
+};
+
+const button = (action, label, extra = "") => `<button class="btn ${extra}" data-do="${action}">${label}</button>`;
+const forHost = (ui, label) => (ui.isHost ? button("next", label) : `<p class="muted center">Nunggu host lanjut...</p>`);
+const muteButton = () => `<button class="link" data-do="mute">${isMuted() ? "Nyalakan suara" : "Matikan suara"}</button>`;
+
+function clockBar(room) {
+  const label = room.round.final ? `Babak Final, ${room.finalStep} dari ${room.round.size}` : `${TYPE[room.teaser.type].title}, ${room.index + 1} dari ${room.total}`;
+  const ticks = Array.from({ length: 41 }, (_, i) => `<path d="M${1.5 + i * 8.45} 0v${i % 5 ? 9 : 17}"/>`).join("");
+  return `<div class="top"><span>${icon(room.phase === "card" ? "kartu" : ROUND_ICONS[room.teaser.type], 22)}${label}</span><b id="secs"></b></div>
+    <svg class="clock" id="clock" viewBox="0 0 341 18" aria-hidden="true">${ticks}</svg>`;
+}
+
+// ------------------------------------------------------------ before the game
+
+export function home(ui) {
+  return `<form class="screen" id="join">
+    <div class="grow mid">${icon("bel", 60)}<h1 class="logo">Cerdas<br>Cemas</h1><p class="sub">Kuis bareng teman, satu ruangan.</p></div>
+    <label for="name" class="muted">Nama kamu</label>
+    <input id="name" name="name" maxlength="12" autocomplete="off" required value="${esc(ui.name)}">
+    <button class="btn">Masuk</button></form>`;
+}
+
+function mixText(mix) {
+  const parts = Object.entries(TYPE).filter(([t]) => mix[t]).map(([t, { title }]) => `${mix[t]} ${title}`);
+  return parts.concat(mix.final ? ["4 Babak Final"] : []).join(", ") || "Belum ada soal";
+}
+const mixTotal = (m) => m.trivia + m.kira + m.suara + m.taruhan + (m.final ? 4 : 0);
+
+function mixEditor(ui) {
+  const limits = mixLimits(ui.bank, ui.mix.final);
+  const rows = Object.entries(TYPE).map(([t, { title }]) => `<div class="mixrow">${icon(ROUND_ICONS[t], 26)}<span class="grow">${title}</span>
+    <button class="step" data-do="mix" data-type="${t}" data-by="-1" aria-label="Kurangi ${title}" ${ui.mix[t] <= 0 ? "disabled" : ""}>−</button><b>${ui.mix[t]}</b>
+    <button class="step" data-do="mix" data-type="${t}" data-by="1" aria-label="Tambah ${title}" ${ui.mix[t] >= limits[t] ? "disabled" : ""}>+</button></div>`);
+  return `<div class="mix">${rows.join("")}<label class="mixrow">${icon("kartu", 26)}<span class="grow">Babak Final</span><input type="checkbox" id="final" ${ui.mix.final ? "checked" : ""}></label></div>`;
+}
+
+export function lobby(room, ui) {
+  const people = Object.values(room.players);
+  const n = mixTotal(ui.mix);
+  return `<section class="screen"><h1>Ruang tunggu</h1><p class="muted">${people.length} pemain sudah masuk, maksimal ${SETTINGS.maxPlayers}</p>
+    ${ui.editMix ? mixEditor(ui) : `<div class="tiles two">${people.map((p) => `<div class="tile">${icon(p.icon, 26)}<span>${esc(p.name)}${p.id === ui.me ? " <small>kamu</small>" : ""}</span></div>`).join("")}</div>`}
+    <div class="grow"></div>
+    <div><b>${n} soal</b><p class="muted">${mixText(ui.mix)}</p>
+    <button class="link" data-do="edit-mix">${ui.editMix ? "Selesai" : "Ubah susunan"}</button> ${muteButton()}</div>
+    ${ui.isHost ? `<button class="btn" data-do="start" ${n ? "" : "disabled"}>Mulai</button>` : ""}</section>`;
+}
+
+// ------------------------------------------------------------ during a round
+
+export function intro(room, ui) {
+  const { final, type, number, size } = room.round;
+  const title = final ? "Babak Final" : TYPE[type].title;
+  const rule = final ? "Tiap orang pegang satu Kartu Dobel. Pakai di soal pilihanmu. Benar, skormu dobel. Salah, tinggal separuh." : TYPE[type].rule;
+  const foot = final ? `${size} soal. Kartu yang belum dipakai otomatis jatuh di soal terakhir.` : `${size} soal, ${SETTINGS.seconds[type]} detik per soal`;
+  return `<section class="screen navy"><div class="grow mid">${icon(final ? "kartu" : ROUND_ICONS[type], 104)}
+    <p class="muted">Babak ${number}</p><h1 class="huge">${title}</h1><p class="sub">${rule}</p></div>
+    <p class="muted">${foot}</p>${forHost(ui, "Mulai babak")}</section>`;
+}
+
+export function card(room, ui) {
+  const me = room.players[ui.me];
+  const { win, lose, minGain } = SETTINGS.card;
+  const up = Math.max(me.score * win, me.score + minGain), down = Math.round(me.score * lose);
+  const mine = room.expected.includes(ui.me);
+  const choice = ui.sent[room.stepId];
+  return `<section class="screen">${clockBar(room)}<p class="muted">Berikutnya</p>
+    <h1 class="with-icon">${icon(ROUND_ICONS[room.teaser.type], 44)}${TYPE[room.teaser.type].title}</h1>
+    <p class="muted">Kategori: ${esc(room.teaser.category)}</p><div class="grow"></div>
+    ${!mine ? `<p class="sub">Kartumu sudah dipakai. Tunggu yang lain mikir dulu.</p>`
+      : choice !== undefined ? `<p class="sub">${choice ? "Kartu Dobel dipasang. Semoga beruntung." : "Kartunya disimpan dulu."}</p>${waiting(room)}`
+      : `<p class="sub">Skormu sekarang <b>${fmt(me.score)}</b></p>
+        <div class="tiles two"><div class="tile col"><small>Benar</small><b>${fmt(up)}</b></div><div class="tile col"><small>Salah</small><b>${fmt(down)}</b></div></div>
+        ${button("use-card", "Pakai kartu")}${button("keep-card", "Simpan dulu", "grey")}`}</section>`;
+}
+
+export function bet(room, ui) {
+  const me = room.players[ui.me];
+  const mine = room.expected.includes(ui.me);
+  const sent = ui.sent[room.stepId];
+  const max = maxBet(me.score);
+  const marks = Array.from({ length: 25 }, (_, i) => `<path d="M${10 + i * 13.33} 0v${i % 6 ? 10 : 18}"/>`).join("");
+  return `<section class="screen">${clockBar(room)}<p class="muted">Kategori</p><h1>${esc(room.teaser.category)}</h1><div class="grow"></div>
+    ${!mine ? `<p class="sub">Kartu Dobel kamu jatuh di soal ini, jadi tidak perlu taruhan.</p>${waiting(room)}`
+      : sent !== undefined ? `<p class="sub">Taruhanmu <b>${fmt(sent)}</b>. Tidak bisa ditarik lagi.</p>${waiting(room)}`
+      : `<label for="bet" class="muted center">Taruhanmu</label><output class="number" id="betout" for="bet">${fmt(ui.bet)}</output>
+        <div class="betruler"><svg viewBox="0 0 340 30" aria-hidden="true">${marks}</svg><input type="range" id="bet" min="0" max="100" step="1" value="${ui.betAt}" ${max === SETTINGS.taruhan.minBet ? "disabled" : ""}></div>
+        <div class="between muted"><span>${fmt(SETTINGS.taruhan.minBet)}</span><span>Maks. ${fmt(max)}</span></div><div class="grow"></div>${button("send-bet", "Kunci taruhan")}`}</section>`;
+}
+
+const waiting = (room) => `<p class="muted with-icon" id="waiting">${waitText(room)}</p>`;
+export const waitText = (room) => `${icon("kunci", 22)}Terkunci. ${room.answered.length} dari ${room.expected.length} sudah menjawab.`;
+
+export function question(room, ui) {
+  const q = room.question;
+  const sent = ui.sent[room.stepId];
+  const locked = sent !== undefined;
+  const cardOn = room.cardsOn.includes(ui.me) ? `<p class="badge">${icon("kartu", 22)}Kartu Dobel aktif</p>` : "";
+  // Keeps the room the "locked" line needs, so options don't jump on tap.
+  const hold = `<p class="muted with-icon hold" aria-hidden="true">${waitText(room)}</p>`;
+  let body;
+  if (q.type === "kira") {
+    const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"];
+    const value = locked ? fmt(sent) : ui.typed ? fmt(+ui.typed) : "?";
+    body = `<div class="grow"></div><output class="number" id="typed">${value}</output><p class="muted center">${esc(q.unit)}</p>`
+      + (locked ? `<div class="grow"></div>${waiting(room)}` : `<div class="pad">${keys.map((k) => (k ? `<button data-do="key" data-key="${k}" ${k === "del" ? 'aria-label="Hapus"' : ""}>${k === "del" ? "Hapus" : k}</button>` : "<span></span>")).join("")}</div>
+        <button class="btn" data-do="send-number" id="sendnum" ${ui.typed ? "" : "disabled"}>Kunci tebakan</button>`);
+  } else {
+    const byName = q.options.some((o) => o.playerId);
+    const tiles = q.options.map((o, i) => `<button class="tile ${sent === i ? "on" : ""}" data-do="pick" data-i="${i}" ${locked ? "disabled" : ""}>
+      ${o.playerId ? icon(room.players[o.playerId].icon, 26) : `<i>${"ABCD"[i]}</i>`}<span>${esc(o.label)}</span></button>`).join("");
+    body = `<div class="grow"></div><div class="tiles ${byName ? "two" : ""}">${tiles}</div>${locked ? waiting(room) : hold}`;
+  }
+  const hint = q.type === "suara" ? "Pilih yang menurutmu paling banyak dipilih." : q.context;
+  return `<section class="screen">${clockBar(room)}${cardOn}<h2 class="q">${esc(q.text)}</h2>${hint ? `<p class="muted">${esc(hint)}</p>` : ""}${body}</section>`;
+}
+
+// ------------------------------------------------------------------- results
+
+const sourceLine = ({ fact, source }) => `${fact ? `<p>${esc(fact)}</p>` : ""}${source ? `<p class="muted with-icon small">${icon("buku", 22)}<span>Sumber: <a href="${esc(source.url)}" target="_blank" rel="noopener">${esc(source.name)}</a>, ${source.year}</span></p>` : ""}`;
+
+function myResult(room, ui) {
+  const r = room.reveal.results[ui.me];
+  if (r.card) return `<p class="mine">${icon("kartu", 26)}<b>${r.correct ? "Benar. Kartumu berhasil." : "Yah, kartumu meleset."}</b></p>`;
+  const say = r.value === null ? "Kamu tidak menjawab."
+    : room.question.type === "kira" ? (r.rank === 0 ? "Kamu paling dekat." : `Kamu terdekat ke-${r.rank + 1}.`)
+    : room.question.type === "suara" ? (r.correct ? "Kamu sepikiran sama yang lain." : "Pilihanmu kalah suara.")
+    : r.correct ? "Kamu benar." : "Kamu salah.";
+  const stake = r.bet ? ` Taruhanmu ${fmt(r.bet)}.` : "";
+  return `<p class="mine"><b>${say}</b>${stake}<strong>${signed(r.points)} poin</strong></p>`;
+}
+
+export function reveal(room, ui) {
+  const { question: q, reveal: rv, players } = room;
+  const people = Object.values(players);
+  let body;
+  if (q.type === "kira") {
+    const guesses = people.filter((p) => rv.results[p.id].value !== null)
+      .map((p) => ({ ...p, ...rv.results[p.id], me: p.id === ui.me }))
+      .sort((a, b) => a.rank - b.rank);
+    const list = guesses.filter((g, i) => i < 5 || g.me);
+    const pts = (g) => (g.card ? (g.correct ? "2×" : "½") : signed(g.points));
+    body = `<p class="muted">Jawaban</p><h1 class="huge">${fmt(rv.answer)} <small>${esc(q.unit)}</small></h1>${ruler(guesses, rv.answer)}
+      <div class="near">${list.map((g) => `<div class="${g.me ? "me" : ""}">${icon(g.icon, 22)}<span class="grow">${esc(g.name)}</span><span>${fmt(g.value)}</span><b>${pts(g)}</b></div>`).join("")}</div>
+      ${rv.results[ui.me].value === null || rv.results[ui.me].card ? myResult(room, ui) : ""}`;
+  } else if (q.type === "suara") {
+    const names = rv.winners.map((i) => q.options[i].label);
+    const order = q.options.map((o, i) => ({ ...o, i, n: rv.tally[i] })).sort((a, b) => b.n - a.n);
+    const most = Math.max(1, ...rv.tally);
+    body = `<p class="muted">${names.length > 1 ? "Seri, semuanya dihitung" : "Suara terbanyak"}</p><h1 class="${names.length > 1 ? "" : "huge"}">${names.map(esc).join(", ") || "Tidak ada"}</h1><p>${esc(q.text)}</p>
+      <div class="votes">${order.map((o) => `<div><span>${esc(o.label)}</span><span>${o.n}</span><u class="${rv.winners.includes(o.i) ? "win" : ""}" style="width:${Math.max(1.5, (o.n / most) * 100)}%"></u></div>`).join("")}</div>${myResult(room, ui)}`;
+  } else {
+    const mine = rv.results[ui.me].value;
+    body = `<p class="muted">Jawaban</p><h2 class="q">${esc(q.text)}</h2><div class="tiles">${q.options.map((o, i) => {
+      const who = people.filter((p) => rv.results[p.id].value === i);
+      const mark = i === rv.answer ? "✓" : i === mine ? "✗" : "ABCD"[i];
+      return `<div class="tile ${i === rv.answer ? "on" : "dim"}"><i>${mark}</i><span class="grow">${esc(o.label)}</span><span class="who">${who.map((p) => `<span title="${esc(p.name)}">${icon(p.icon, 20)}</span>`).join("")}</span></div>`;
+    }).join("")}</div>${myResult(room, ui)}`;
+  }
+  return `<section class="screen">${body}${sourceLine(rv)}<div class="grow"></div>${forHost(ui, "Lanjut")}</section>`;
+}
+
+export function cards(room, ui) {
+  const used = Object.values(room.players).map((p) => ({ ...p, ...room.reveal.results[p.id] })).filter((p) => p.card);
+  const mine = used.find((p) => p.id === ui.me);
+  const others = used.filter((p) => p !== mine).sort((a, b) => b.after - a.after);
+  return `<section class="screen"><p class="with-icon muted">${icon("kartu", 26)}Kartu Dobel</p>
+    ${mine ? `<h1 class="huge">${mine.correct ? "2×" : "½"}</h1><p class="muted">${fmt(mine.before)} jadi</p><p class="number left ${mine.correct ? "red" : ""}">${fmt(mine.after)}</p>` : `<h1>${others.length > 1 ? `${others.length} kartu keluar` : "Satu kartu keluar"}</h1>`}
+    <div class="near">${others.map((p) => `<div>${icon(p.icon, 24)}<span class="grow">${esc(p.name)}</span><b class="${p.correct ? "red" : ""}">${p.correct ? "2×" : "½"}</b><span class="wide">${fmt(p.before)} → ${fmt(p.after)}</span></div>`).join("")}</div>
+    <div class="grow"></div>${forHost(ui, "Lanjut")}</section>`;
+}
+
+export function board(room, ui) {
+  const list = ranking(Object.values(room.players));
+  const last = room.index + 1 === room.total;
+  return `<section class="screen navy"><h1>Papan skor</h1><p class="muted">Setelah soal ${room.index + 1} dari ${room.total}</p>
+    <ol class="board ${list.length > 7 ? "tight" : ""}">${list.map((p) => `<li data-id="${esc(p.id)}" class="${p.id === ui.me ? "me" : ""}"><b>${p.place}</b>${icon(p.icon, 26)}<span class="grow with-icon">${esc(p.name)}${p.card ? icon("kartu", 20) : ""}</span><b class="score" data-score="${p.score}">${fmt(p.score)}</b></li>`).join("")}</ol>
+    <div class="grow"></div>${forHost(ui, last ? "Lihat juara" : "Soal berikutnya")}<div class="center">${muteButton()}</div></section>`;
+}
+
+export function podium(room, ui) {
+  const all = room.standings;
+  const [a, b, c] = all;
+  const champs = all.filter((p) => p.place === 1);
+  const block = (p, spot) => p ? `<div class="block b${spot}">${icon(p.icon, 40)}<b>${esc(p.name)}</b><span>${fmt(p.score)}</span><div>${p.place}</div></div>` : "";
+  return `<section class="screen"><div class="with-icon">${icon("piala", 48)}<div><p class="muted">Juara</p><h1 class="late">${champs.map((p) => esc(p.name)).join(" & ")}</h1></div></div>
+    <div class="podium">${block(b, 2)}${block(a, 1)}${block(c, 3)}</div>
+    <div class="near">${all.slice(3).map((p) => `<div class="${p.id === ui.me ? "me" : ""}"><b class="place">${p.place}</b>${icon(p.icon, 22)}<span class="grow">${esc(p.name)}</span><b class="wide">${fmt(p.score)}</b></div>`).join("")}</div>
+    <div class="grow"></div>${ui.isHost ? button("next", "Main lagi") : ""}</section>`;
+}

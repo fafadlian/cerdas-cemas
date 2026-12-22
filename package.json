@@ -1,0 +1,6 @@
+{
+  "name": "cerdas-cemas",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}
