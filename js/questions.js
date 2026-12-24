@@ -802,7 +802,7 @@ export const QUESTIONS = [
   {
     id: "s-badminton", type: "suara", category: "Kita-kita",
     text: "Siapa paling jago badminton?",
-    players: true,
+    options: ["Alwan", "Mas Dedi", "Wisnu", "Michael", "Abed"],
   },
   {
     id: "s-binatang", type: "suara", category: "Kita-kita",
