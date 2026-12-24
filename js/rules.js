@@ -73,7 +73,10 @@ export function buildDemo(questions, playerCount, settings = SETTINGS) {
  * Options are shuffled here, so their order in questions.js does not matter.
  */
 export function prepareQuestion(question, players, rng = Math.random) {
-  const { id, type, category, text, context = "", unit = "" } = question;
+  const named = players[Math.floor(rng() * players.length)];
+  const { id, type, category, context = "", unit = "" } = question;
+  // {pemain} becomes one random player, the same one on every phone.
+  const text = question.text.replaceAll("{pemain}", () => named.name);
   const shown = { id, type, category, text, context, unit };
   const secret = { fact: question.fact ?? "", source: question.source ?? null };
   if (type === "kira") {

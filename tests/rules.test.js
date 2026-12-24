@@ -78,14 +78,22 @@ test("phones never receive the answer with the question", () => {
   }
 });
 
+test("{pemain} becomes the name of someone in the room", () => {
+  const q = { id: "x", type: "suara", category: "", text: "{pemain} jadi Presiden. Kenapa {pemain}?", options: ["a", "b", "c", "d"] };
+  const room = [{ id: "a", name: "Budi $&" }, { id: "b", name: "Sari" }];
+  assert.equal(prepareQuestion(q, room, () => 0).shown.text, "Budi $& jadi Presiden. Kenapa Budi $&?");
+  assert.equal(prepareQuestion(q, room, () => 0.99).shown.text, "Sari jadi Presiden. Kenapa Sari?");
+  for (const real of QUESTIONS) assert.doesNotMatch(prepareQuestion(real, room).shown.text, /[{}]/, real.id);
+});
+
 test("question bank is complete", () => {
   const all = [...QUESTIONS, ...DEMO_QUESTIONS];
   assert.equal(new Set(all.map((q) => q.id)).size, all.length);
   assert.equal(new Set(all.map((q) => q.text)).size, all.length);
   for (const q of all) {
-    if (q.type === "suara") { assert.ok(q.players || q.options.length === 4, q.id); continue; }
+    if (q.type === "suara") { assert.ok(q.players || (q.options.length >= 4 && q.options.length <= 7), q.id); continue; }
     assert.ok(q.source.name && q.source.url && q.source.year, q.id);
-    if (q.type === "kira") assert.ok(Number.isFinite(q.answer) && q.unit && q.context, q.id);
+    if (q.type === "kira") assert.ok(Number.isInteger(q.answer) && q.answer < 1e9 && q.unit && q.context, q.id);
     else assert.ok(q.options.length === 4 && q.options.includes(q.answer), q.id);
   }
 });

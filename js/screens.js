@@ -8,6 +8,7 @@ import { isMuted } from "./sound.js";
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const fmt = (n) => n.toLocaleString("id-ID");
+const LETTERS = "ABCDEFG";
 const signed = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + fmt(Math.abs(n));
 
 const TYPE = {
@@ -185,7 +186,7 @@ export function question(room, ui) {
   } else {
     const byName = q.options.some((o) => o.playerId);
     const tiles = q.options.map((o, i) => `<button class="tile ${sent === i ? "on" : ""}" data-do="pick" data-i="${i}" ${locked ? "disabled" : ""}>
-      ${o.playerId ? icon(room.players[o.playerId].icon, 26) : `<i>${"ABCD"[i]}</i>`}<span>${esc(o.label)}</span></button>`).join("");
+      ${o.playerId ? icon(room.players[o.playerId].icon, 26) : `<i>${LETTERS[i]}</i>`}<span>${esc(o.label)}</span></button>`).join("");
     body = `<div class="grow"></div><div class="tiles ${byName ? "two" : ""}">${tiles}</div>${locked ? waiting(room) : hold}`;
   }
   // The bet someone never sent counts as the minimum.
@@ -198,7 +199,7 @@ export function question(room, ui) {
 function blindTiles(room, mine, picks) {
   return `<div class="tiles">${room.question.options.map((o, i) => {
     const who = Object.values(room.players).filter((p) => picks?.[p.id] === i);
-    const inner = `<i>${"ABCD"[i]}</i><span class="grow">${esc(o.label)}</span><span class="who">${who.map((p) => `<span title="${esc(p.name)}">${icon(p.icon, 20)}</span>`).join("")}</span>`;
+    const inner = `<i>${LETTERS[i]}</i><span class="grow">${esc(o.label)}</span><span class="who">${who.map((p) => `<span title="${esc(p.name)}">${icon(p.icon, 20)}</span>`).join("")}</span>`;
     return picks ? `<div class="tile ${mine === i ? "on" : ""}">${inner}</div>`
       : `<button class="tile ${mine === i ? "on" : ""}" data-do="pick" data-i="${i}" ${mine !== undefined ? "disabled" : ""}>${inner}</button>`;
   }).join("")}</div>`;
@@ -263,7 +264,7 @@ export function reveal(room, ui) {
     const mine = rv.results[ui.me].value;
     body = `<p class="muted">Jawaban</p><h2 class="q">${esc(q.text)}</h2><div class="tiles">${q.options.map((o, i) => {
       const who = people.filter((p) => rv.results[p.id].value === i);
-      const mark = i === rv.answer ? "✓" : i === mine ? "✗" : "ABCD"[i];
+      const mark = i === rv.answer ? "✓" : i === mine ? "✗" : LETTERS[i];
       return `<div class="tile ${i === rv.answer ? "on" : "dim"}"><i>${mark}</i><span class="grow">${esc(o.label)}</span><span class="who">${who.map((p) => `<span title="${esc(p.name)}">${icon(p.icon, 20)}</span>`).join("")}</span></div>`;
     }).join("")}</div>${myResult(room, ui)}${q.type === "taruhan" ? betResults(room, ui) : ""}`;
   }
