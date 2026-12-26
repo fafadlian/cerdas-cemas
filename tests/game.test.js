@@ -6,6 +6,7 @@ import { createHost } from "../js/host.js";
 import { BOTS, runBots } from "../js/bots.js";
 import { DEMO_QUESTIONS, QUESTIONS } from "../js/questions.js";
 import { SETTINGS } from "../js/config.js";
+import * as tv from "../js/tv.js";
 
 async function play({ bots, mix = SETTINGS.mix, games = 1, idle = [] }) {
   const store = createLocalStore({ speed: 400 });
@@ -27,6 +28,10 @@ async function play({ bots, mix = SETTINGS.mix, games = 1, idle = [] }) {
         if (r.phase === "reveal" && r.question.type === "taruhan") {
           assert.ok(Object.values(r.reveal.results).every((x) => !x.card && x.bet >= 100), "no card on a bet");
         }
+        // The TV screen draws every phase, from the shared room alone.
+        const html = tv[r.phase](r, { room: { code: "BCDF", url: "https://example.com/?r=BCDF", qr: "" } });
+        assert.doesNotMatch(html, /undefined|NaN|\[object/, "TV screen in " + r.phase);
+        if (["blind", "question"].includes(r.phase)) assert.doesNotMatch(html, /✓|class="opt right/, "TV gives it away");
         for (const p of Object.values(r.players)) assert.ok(p.score >= 0 && Number.isInteger(p.score));
       } catch (e) { reject(e); }
       const key = r.phase + r.index + "/" + left;

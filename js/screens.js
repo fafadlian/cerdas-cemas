@@ -8,10 +8,10 @@ import { isMuted } from "./sound.js";
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const fmt = (n) => n.toLocaleString("id-ID");
-const LETTERS = "ABCDEFG";
-const signed = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + fmt(Math.abs(n));
+export const LETTERS = "ABCDEFG";
+export const signed = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + fmt(Math.abs(n));
 
-const TYPE = {
+export const TYPE = {
   trivia: { title: "Trivia", rule: "Pilih jawaban yang benar. Makin cepat, makin banyak poinnya." },
   kira: { title: "Kira-kira", rule: "Tebak angkanya. Yang paling dekat dapat poin paling banyak." },
   suara: { title: "Suara Terbanyak", rule: "Pilih jawaban yang menurutmu bakal dipilih paling banyak orang." },
@@ -24,9 +24,9 @@ const FINAL_SIZE = Object.keys(TYPE).length; // one question of each type
 const button = (action, label, extra = "") => `<button class="btn ${extra}" data-do="${action}">${label}</button>`;
 const forHost = (ui, label) => (ui.isHost ? button("next", label) : `<p class="muted center">Nunggu host lanjut...</p>`);
 const skipDemo = (room, ui) => (room.demo && ui.isHost ? `<button class="link" data-do="skip-demo">Lewati demo</button>` : "");
-const muteButton = () => `<button class="link" data-do="mute">${isMuted() ? "Nyalakan suara" : "Matikan suara"}</button>`;
+export const muteButton = () => `<button class="link" data-do="mute">${isMuted() ? "Nyalakan suara" : "Matikan suara"}</button>`;
 
-function clockBar(room) {
+export function clockBar(room) {
   const label = room.demo ? `Demo, ${room.index + 1} dari ${room.total}` : room.round.final ? `Babak Final, ${room.finalStep} dari ${room.round.size}` : `${TYPE[room.teaser.type].title}, ${room.index + 1} dari ${room.total}`;
   const ticks = Array.from({ length: 41 }, (_, i) => `<path d="M${1.5 + i * 8.45} 0v${i % 5 ? 9 : 17}"/>`).join("");
   return `<div class="top"><span>${icon(room.phase === "card" ? "kartu" : ROUND_ICONS[room.teaser.type], 22)}${label}</span><b id="secs"></b></div>
@@ -43,6 +43,13 @@ export function home(ui) {
     <input id="name" name="name" maxlength="12" autocomplete="off" required value="${esc(ui.name)}">`;
   const logo = `<div class="grow mid">${icon("bel", 60)}<h1 class="logo">Cerdas<br>Cemas</h1>
     <p class="sub">${ui.invite ? `Kamu diajak main di ruangan <b>${esc(ui.invite)}</b>.` : "Kuis bareng teman, satu ruangan."}</p></div>`;
+  if (ui.tv) {
+    return `<form class="screen" id="join">${logo.replace("Kuis bareng teman, satu ruangan.", "Layar ini cuma buat nonton. Jawabnya tetap dari HP masing-masing.")}${error}
+      <div class="coderow"><label for="code" class="muted">Kode ruangan dari HP host</label>
+      <input id="code" name="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KODE" value="${esc(ui.code)}" autofocus>
+      <button class="btn" ${busy}>${ui.busy ? "Menyambung..." : "Tampilkan"}</button></div>
+      <button type="button" class="link center" data-do="phone">Bukan, ini buat main</button></form>`;
+  }
   if (ui.invite) {
     return `<form class="screen" id="join">${logo}${error}${name}<button class="btn" ${busy}>${ui.busy ? "Menyambung..." : "Masuk"}</button>
       <button type="button" class="link center" data-do="home">Bukan ruangan ini</button></form>`;
@@ -52,7 +59,8 @@ export function home(ui) {
     <div class="coderow"><label for="code" class="muted">Punya kode?</label>
       <input id="code" name="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KODE" value="${esc(ui.code)}">
       <button class="btn grey" ${busy}>Gabung</button></div>
-    <button type="button" class="link center" data-do="solo">Main sendiri lawan bot</button></form>`;
+    <button type="button" class="link center" data-do="solo">Main sendiri lawan bot</button>
+    <button type="button" class="link center" data-do="tv">Jadikan layar TV</button></form>`;
 }
 
 /** Shown while connecting, or while the room can't take this player yet. */

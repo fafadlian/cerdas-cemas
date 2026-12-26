@@ -65,13 +65,17 @@ export async function createRoom() {
   throw new Error("no free code");
 }
 
-/** Opens a room. Returns null if there is no room with this code. */
-export async function openRoom(code) {
+/**
+ * Opens a room. Returns null if there is no room with this code.
+ * With `viewer` (the TV screen) it only reads the shared state: it never acts
+ * as the host or a player, even in a browser that is also one of them.
+ */
+export async function openRoom(code, { viewer = false } = {}) {
   const { db, base, uid } = await connect();
   const at = (path) => db.ref(base, `rooms/${code}/${path}`);
   const host = (await db.get(at("host"))).val();
   if (!host) return null;
-  const isHost = host === uid;
+  const isHost = !viewer && host === uid;
 
   let offset = 0;
   const stops = [];
@@ -87,7 +91,7 @@ export async function openRoom(code) {
     const [state, mine] = await Promise.all([db.get(at("state")), db.get(at("private"))]);
     if (state.exists() && mine.exists()) resume = { room: JSON.parse(state.val()), mine: JSON.parse(mine.val()) };
   }
-  const member = await db.get(at(`members/${uid}`));
+  const member = viewer ? null : await db.get(at(`members/${uid}`));
   let lastMine = "";
   let left = false;
 
@@ -121,7 +125,7 @@ export async function openRoom(code) {
     /** fn(true or false) as this phone gains or loses its connection. */
     watchConnection: (fn) => watch(db.ref(base, ".info/connected"), async (yes) => {
       fn(Boolean(yes));
-      if (!yes || left) return;
+      if (!yes || left || viewer) return;
       // Asks the server to clear the mark by itself if this phone drops off.
       await db.onDisconnect(at(`online/${uid}`)).remove();
       if (!left) await db.set(at(`online/${uid}`), true);
@@ -130,10 +134,11 @@ export async function openRoom(code) {
     async leave() {
       left = true;
       stops.forEach((stop) => stop());
+      if (viewer) return;
       await db.onDisconnect(at(`online/${uid}`)).cancel();
       if (isHost) return db.remove(at(""));
       await db.update(at(""), { [`members/${uid}`]: null, [`online/${uid}`]: null });
     },
   };
-  return { store, code, uid, hostId: host, isHost, resume, joinedAs: member.val()?.name ?? null };
+  return { store, code, uid, hostId: host, isHost, resume, joinedAs: member?.val()?.name ?? null };
 }
