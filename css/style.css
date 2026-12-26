@@ -79,6 +79,7 @@ a { color: inherit; }
 button.tile:disabled { cursor: default; }
 button.tile:active:not(:disabled) { background: var(--mid); }
 .who { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; color: var(--navy); }
+.tile .who { flex: none; max-width: 116px; } /* five icons a row, so ten players never squeeze the answer */
 .on .who { color: #fff; }
 .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pad button { min-height: 50px; border-radius: 10px; background: var(--grey); font-weight: 700; font-size: 20px; }
