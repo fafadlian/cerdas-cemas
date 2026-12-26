@@ -971,26 +971,6 @@ export const QUESTIONS = [
     options: ["Koruptor bansos", "Tukang spoiler", "Penagih pinjol", "Orang yang nyetel TikTok tanpa earphone"],
   },
   {
-    id: "s-buzzer", type: "suara", category: "Kita-kita",
-    text: "Siapa yang paling mungkin jadi buzzer bayaran?",
-    players: true,
-  },
-  {
-    id: "s-clubcard", type: "suara", category: "Kita-kita",
-    text: "Siapa yang tega jual data teman demi poin Clubcard?",
-    players: true,
-  },
-  {
-    id: "s-squid-game", type: "suara", category: "Kita-kita",
-    text: "Siapa yang menang Squid Game karena ngumpanin teman sendiri?",
-    players: true,
-  },
-  {
-    id: "s-ott-kpk", type: "suara", category: "Kita-kita",
-    text: "Siapa yang kena OTT KPK cuma gara-gara 50 ribu?",
-    players: true,
-  },
-  {
     id: "s-kementerian", type: "suara", category: "Kita-kita",
     text: "{pemain} jadi Presiden. Kementerian apa yang duluan dibubarkan?",
     options: ["Keuangan", "Pertahanan", "Pendidikan", "Agama", "HAM"],
@@ -1043,6 +1023,66 @@ export const QUESTIONS = [
   {
     id: "s-kenyang", type: "suara", category: "Kita-kita",
     text: "Siapa yang bilang “sudah kenyang”, terus nambah lagi?",
+    players: true,
+  },
+  {
+    id: "s-nangis-kartun", type: "suara", category: "Kita-kita",
+    text: "Siapa yang paling mungkin nangis nonton film kartun?",
+    players: true,
+  },
+  {
+    id: "s-foto-kucing", type: "suara", category: "Kita-kita",
+    text: "Siapa yang galeri HP-nya paling penuh foto kucing?",
+    players: true,
+  },
+  {
+    id: "s-outfit", type: "suara", category: "Kita-kita",
+    text: "Siapa yang paling lama milih outfit sebelum berangkat?",
+    players: true,
+  },
+  {
+    id: "s-isi-tas", type: "suara", category: "Kita-kita",
+    text: "Siapa yang di tasnya selalu ada tisu, permen, dan minyak kayu putih?",
+    players: true,
+  },
+  {
+    id: "s-barang-lucu", type: "suara", category: "Kita-kita",
+    text: "Siapa yang paling sering beli barang cuma karena lucu?",
+    players: true,
+  },
+  {
+    id: "s-curhat", type: "suara", category: "Kita-kita",
+    text: "Siapa yang paling enak diajak curhat jam 2 pagi?",
+    players: true,
+  },
+  {
+    id: "s-nama-tanaman", type: "suara", category: "Kita-kita",
+    text: "Siapa yang paling mungkin kasih nama ke semua tanamannya?",
+    players: true,
+  },
+  {
+    id: "s-foto-makanan", type: "suara", category: "Kita-kita",
+    text: "Siapa yang makanannya harus difoto dulu sebelum dimakan?",
+    players: true,
+  },
+  {
+    id: "s-kado", type: "suara", category: "Kita-kita",
+    text: "Siapa yang paling niat kalau bikin kado ulang tahun?",
+    players: true,
+  },
+  {
+    id: "s-salad", type: "suara", category: "Kita-kita",
+    text: "Siapa yang pesan salad, terus dessert-nya dua?",
+    players: true,
+  },
+  {
+    id: "s-kucing-jalanan", type: "suara", category: "Kita-kita",
+    text: "Siapa yang liburan sebentar, pulangnya bawa kucing jalanan?",
+    players: true,
+  },
+  {
+    id: "s-boneka", type: "suara", category: "Kita-kita",
+    text: "Siapa yang masih tidur sambil peluk boneka?",
     players: true,
   },
   {
