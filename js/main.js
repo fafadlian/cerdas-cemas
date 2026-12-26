@@ -9,6 +9,7 @@ import * as screens from "./screens.js";
 import * as sound from "./sound.js";
 import { CODE_LENGTH, createRoom, isConfigured, openRoom } from "./store-firebase.js";
 import { createLocalStore } from "./store-local.js";
+import * as tv from "./tv.js";
 import qrcode from "./vendor/qrcode.mjs";
 
 const params = new URLSearchParams(location.search);
@@ -24,6 +25,7 @@ const memory = {
 
 // What only this phone knows: unsent input and what it already sent.
 const ui = {
+  tv: params.has("tv"), // a TV or laptop that only shows the game
   me: "me", isHost: false, bank: [], demoSize: 0,
   name: memory.get("cc-name"), code: "", invite: "", error: "", busy: false,
   room: null, online: null, leaving: false,
@@ -41,24 +43,26 @@ let lastTick = null;
 
 /** Rebuilds the page. `enter` is true when a new screen opens, not on updates. */
 function draw(enter) {
-  app.innerHTML = !store ? screens.home(ui) : room?.players[ui.me] ? screens[room.phase](room, ui) : screens.hold(room, ui);
+  app.innerHTML = !store ? screens.home(ui) : ui.tv ? (room ? tv[room.phase](room, ui) : screens.hold(room, ui)) : room?.players[ui.me] ? screens[room.phase](room, ui) : screens.hold(room, ui);
   app.className = enter && !calm ? "enter" : "";
   if (enter) window.scrollTo(0, 0);
+  if (ui.tv) tv.fit(app);
   paintClock();
 }
 
 function onRoom(next) {
   if (!next) return room ? goHome("Ruangan sudah ditutup.") : undefined;
   const before = room?.phase;
-  if (!room) restoreAnswers(next);
+  if (!room && !ui.tv) restoreAnswers(next);
   room = next;
-  if (!room.players[ui.me]) {
+  if (!ui.tv && !room.players[ui.me]) {
     drawn = "hold";
     return draw(false);
   }
   const key = `${room.phase}/${room.stepId}/${room.index}`;
   if (key === drawn) {
     if (room.phase === "lobby") return draw(false);
+    if (ui.tv) return tv.update(room);
     const line = document.getElementById("waiting");
     if (line) line.innerHTML = screens.waitText(room);
     return;
@@ -66,7 +70,7 @@ function onRoom(next) {
   drawn = key;
   lastTick = null;
   if (room.phase === "question") ui.typed = "";
-  if (room.phase === "bet") setBet(30);
+  if (room.phase === "bet" && !ui.tv) setBet(30);
   if (room.phase === "lobby") ui.sent = {};
   if (room.phase === "intro" && room.index === 0) lastOrder = null;
   draw(true);
@@ -102,7 +106,7 @@ function send(value) {
 }
 
 function pressKey(key) {
-  if (room?.phase !== "question" || room.question.type !== "kira" || ui.sent[room.stepId] !== undefined) return;
+  if (ui.tv || room?.phase !== "question" || room.question.type !== "kira" || ui.sent[room.stepId] !== undefined) return;
   if (key === "del") ui.typed = ui.typed.slice(0, -1);
   else if (ui.typed.length < 9) ui.typed = String(Number(ui.typed + key));
   document.getElementById("typed").textContent = ui.typed ? screens.fmt(+ui.typed) : "?";
@@ -159,6 +163,9 @@ const actions = {
   create: makeRoom,
   solo: playSolo,
   home: () => goHome(),
+  tv: () => { readForm(); switchTo(true); },
+  phone: () => switchTo(false),
+  fullscreen: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch(() => {}),
   leave,
   share,
   start: () => { ui.editMix = false; host.start(ui.mix); },
@@ -225,7 +232,7 @@ function fail(message) {
 /** Checks the name, shows that we're busy, and reports trouble in plain words. */
 async function tryTo(work) {
   readForm();
-  if (!ui.name) return fail("Isi nama kamu dulu.");
+  if (!ui.name && !ui.tv) return fail("Isi nama kamu dulu.");
   if (!isConfigured) return fail("Ruangan online belum siap. Sementara, main sendiri dulu, ya.");
   Object.assign(ui, { error: "", busy: true });
   draw(false);
@@ -239,7 +246,7 @@ async function tryTo(work) {
 
 function joinRoom(code) {
   return tryTo(async () => {
-    const opened = await openRoom(code);
+    const opened = await openRoom(code, { viewer: ui.tv });
     if (opened) return enter(opened);
     ui.invite = "";
     fail(`Ruangan ${code} tidak ditemukan.`);
@@ -261,16 +268,17 @@ async function loadQuestions() {
 async function enter(opened) {
   const { code, uid, isHost, resume, joinedAs } = opened;
   const questions = isHost && await loadQuestions();
-  if (!joinedAs) await opened.store.join({ id: uid, name: ui.name });
+  if (!joinedAs && !ui.tv) await opened.store.join({ id: uid, name: ui.name });
   const url = new URL(location.href);
   url.searchParams.set("r", code);
   history.replaceState(null, "", url);
+  url.searchParams.delete("tv"); // the QR on a TV is for phones
   const qr = qrcode(0, "M");
   qr.addData(url.href);
   qr.make();
   session = opened;
   store = opened.store;
-  Object.assign(ui, { me: uid, isHost, busy: false, error: "", room: { code, url: url.href, qr: qr.createSvgTag({ scalable: true, margin: 0 }) } });
+  Object.assign(ui, { me: ui.tv ? null : uid, isHost, busy: false, error: "", room: { code, url: url.href, qr: qr.createSvgTag({ scalable: true, margin: 0 }) } });
   draw(true);
   store.watchConnection((ok) => { connected = ok; checkLines(); });
   if (isHost) host = createHost({ store, me: uid, ...questions, resume });
@@ -298,6 +306,16 @@ function goHome(message = "") {
   const url = new URL(location.href);
   url.searchParams.delete("r");
   location.replace(url);
+}
+
+/** Turns this page into a TV screen, or back into a phone. */
+function switchTo(isTv) {
+  ui.tv = isTv;
+  ui.error = "";
+  const url = new URL(location.href);
+  if (isTv) url.searchParams.set("tv", "1"); else url.searchParams.delete("tv");
+  history.replaceState(null, "", url);
+  draw(true);
 }
 
 async function leave() {
@@ -343,6 +361,8 @@ document.addEventListener("visibilitychange", () => {
   if (session && document.visibilityState === "visible") stayAwake();
 });
 
+window.addEventListener("resize", () => { if (ui.tv && room) draw(false); });
+
 // Typing numbers on a laptop works too.
 document.addEventListener("keydown", (e) => {
   if (/^\d$/.test(e.key)) pressKey(e.key);
@@ -358,9 +378,9 @@ async function boot() {
   Object.assign(ui, { invite: code, busy: true });
   draw(true);
   try {
-    const opened = await openRoom(code);
+    const opened = await openRoom(code, { viewer: ui.tv });
     if (!opened) return goHome(`Ruangan ${code} sudah tidak ada.`);
-    if (opened.joinedAs) return await enter(opened);
+    if (opened.joinedAs || ui.tv) return await enter(opened);
     readForm();
     ui.busy = false;
     draw(false);

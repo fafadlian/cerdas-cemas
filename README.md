@@ -48,6 +48,13 @@ The waiting room also has an optional six-question demo ("Coba demo dulu") that
 shows each round once. It uses its own fixed questions, and its points don't
 count.
 
+## TV or laptop screen
+
+Open the game on the big screen, choose **Jadikan layar TV** and type the room
+code. It only watches: it isn't the host, doesn't take one of the 10 places and
+never shows an answer before the reveal. The host's phone still runs the game,
+so the big screen can join, refresh or drop out at any time.
+
 ## Where things are
 
 | File | What it does |
@@ -62,6 +69,7 @@ count.
 | `database.rules.json` | Who may read and write what in the database. |
 | `js/bots.js` | The five fake players. |
 | `js/screens.js`, `js/ruler.js` | What each screen looks like. |
+| `js/tv.js` | The optional TV or laptop screen. |
 | `js/main.js` | Connects everything and handles taps. |
 | `js/vendor/qrcode.mjs` | Draws the QR code (MIT, by Kazuhiko Arase). |
 
@@ -72,7 +80,7 @@ and installs nothing.
 
 1. Local demo with fake players: done
 2. Real rooms with Firebase: live at <https://fafadlian.github.io/cerdas-cemas/>
-3. Optional TV or laptop display
+3. Optional TV or laptop screen: done
 4. More questions: 128 in the bank
 
 Project rules and scoring details are in [CLAUDE.md](CLAUDE.md).

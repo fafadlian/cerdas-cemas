@@ -162,3 +162,74 @@ button.tile:active:not(:disabled) { background: var(--mid); }
   .board li { min-height: 46px; } .tight li { min-height: 40px; } .podium { height: 240px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---- TV or laptop screen: everything is sized in em, from the window */
+.tv { flex: 1; height: 100dvh; font-size: calc(min(1.85vw, 3.3vh) * var(--fit, 1)); line-height: 1.25; display: flex; flex-direction: column; gap: 1.1em; padding: 1.7em 2.4em; overflow: hidden; }
+.tv .icon { width: 1.5em; height: 1.5em; }
+.tv h1 { font-size: 2.6em; }
+.tv h2 { font-size: 2.1em; font-weight: 800; line-height: 1.12; letter-spacing: -.01em; margin: 0; }
+.tv h2.long { font-size: 1.7em; } .tv h2.small { font-size: 1.5em; }
+.tv .muted, .tv .link { font-size: 1em; }
+.tv .num { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tv .top { font-size: 1.1em; min-height: 0; margin-bottom: -.6em; } .tv .top b { font-size: 2.6em; }
+.tv .clock { flex: none; height: 1.5em; margin: 0; }
+.tv .clock path { vector-effect: non-scaling-stroke; stroke-width: .28em; }
+.tvbar { display: flex; justify-content: space-between; align-items: center; gap: 1em; }
+.tvbar h1 { display: flex; align-items: center; gap: .3em; }
+.tvmid { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: .8em; text-align: center; }
+.tvmid.wide { align-items: stretch; }
+.tvmid > .icon { width: 6em; height: 6em; }
+.tvintro h1 { font-size: 4.4em; }
+.tvrule { font-size: 1.35em; max-width: 34em; }
+.tvmid.wide .tvrule { max-width: none; }
+.tvhint { font-size: 1.2em; color: var(--mute); margin-top: -.5em; }
+.tvnote { display: flex; align-items: center; gap: .5em; font-weight: 700; font-size: 1.1em; }
+.tvask { font-size: 8em; font-weight: 800; line-height: 1; color: var(--red); }
+.tvsplit { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.25fr; gap: 3em; align-items: safe center; }
+.tvsplit.kira { grid-template-columns: 1.25fr 1fr; } .tvsplit.one { grid-template-columns: 1fr; }
+.tvjoin { display: grid; gap: 1em; justify-items: center; text-align: center; }
+.tvqr svg { width: 15em; height: 15em; display: block; }
+.tvcode { font-size: 6.5em; font-weight: 800; line-height: 1.05; letter-spacing: .08em; margin-bottom: .1em; }
+
+.chips { display: flex; flex-wrap: wrap; gap: .45em; }
+.chip { display: flex; align-items: center; gap: .4em; padding: .3em .7em .3em .45em; border-radius: .5em; background: var(--grey); --c: var(--grey); font-weight: 700; color: var(--mute); white-space: nowrap; }
+.chip .icon { width: 1.3em; height: 1.3em; }
+.chip.done { background: var(--navy); --c: var(--navy); color: #fff; }
+.chips.big { font-size: 1.3em; margin-top: .6em; } .chips.big .chip { color: var(--navy); }
+.tvfoot { display: flex; align-items: center; gap: 1.2em; margin-top: auto; }
+.tvfoot > b { flex: none; white-space: nowrap; font-size: 1.2em; }
+.tvfoot .chips { font-size: .9em; }
+
+.tvoptions { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .7em; align-content: safe center; }
+.opt { --c: var(--grey); display: flex; align-items: center; gap: .7em; min-height: 4.4em; padding: .4em 1em; border-radius: .7em; background: var(--grey); font-weight: 700; }
+.opt > span { font-size: 1.6em; line-height: 1.15; }
+.opt > i { flex: none; font-style: normal; font-size: 1.6em; color: var(--mute); min-width: 1em; }
+.opt .picked { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .3em; margin-left: auto; font-size: .9em; max-width: 64%; }
+.opt .picked:empty { display: none; }
+.opt .icons { font-size: 1.15em; } .opt .icons .chip { padding: .25em .4em; }
+.opt .chip { background: #fff; --c: #fff; color: var(--navy); }
+.many .opt { min-height: 3em; } .many .opt > span { font-size: 1.4em; } .many { gap: .5em; }
+.opt.right { background: var(--navy); --c: var(--navy); color: #fff; } .opt.right > i { color: #fff; }
+.opt.wrong > span { color: var(--mute); }
+.tvfact { font-size: 1.15em; display: grid; gap: .2em; } .tvfact .muted { font-size: .8em; }
+
+.tvscores { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), auto); grid-template-columns: 1fr 1fr; gap: .1em 3em; font-size: 1.15em; }
+.tvscores div, .tvlist div { display: flex; align-items: center; gap: .6em; min-height: 2em; }
+.tvscores div > b:first-child, .tvlist div > b:first-child { width: 1.2em; text-align: left; }
+.tvscores .num + .num { margin-left: 0; min-width: 4em; text-align: right; }
+.tvlist { font-size: 1.15em; } .tvlist .num + .num { margin-left: 0; min-width: 3.6em; text-align: right; }
+.tvanswer { font-size: 4.4em; font-weight: 800; line-height: 1; letter-spacing: -.02em; margin-bottom: .3em; } .tvanswer small { font-size: .4em; letter-spacing: 0; }
+.tv .ruler { max-height: 48vh; }
+.tvvotes { flex: 1; min-height: 0; display: grid; align-content: safe center; gap: .55em; font-size: 1.4em; }
+.tvvotes div { display: grid; grid-template-columns: 14em 1fr 1.5em; align-items: center; gap: 1em; font-weight: 700; line-height: 1.1; }
+.tvvotes u { height: 1em; } .tvvotes i { display: block; height: 100%; border-radius: .2em; background: var(--mid); }
+.tvvotes .win i { background: var(--red); } .tvvotes b { text-align: right; }
+.enter .tvvotes i { animation: wide .6s .1s ease-out backwards; }
+.tvcards { flex: 1; display: grid; align-content: safe center; gap: .5em; font-size: 1.5em; }
+.tvcards div { display: flex; align-items: center; gap: .8em; } .tvcards b { font-size: 1.4em; margin-left: auto; } .tvcards .num { margin-left: 0; min-width: 9em; text-align: right; }
+
+.tv .board { flex: 1; min-height: 0; }
+.tv .board li { height: calc(100% / var(--n)); min-height: 0; margin: 0; padding: 0 .6em; font-size: 1.35em; gap: .8em; }
+.tv .board li > b:first-child { width: 1.4em; }
+.tv .podium { height: min(66vh, 24em); gap: .6em; }
+.tv .block .icon { width: 3em; height: 3em; } .tv .block > b { font-size: 1.4em; } .tv .block > span { font-size: 1.1em; } .tv .block > div { font-size: 2.8em; padding-top: .2em; }
