@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyCard, buildDemo, buildGame, clampBet, maxBet, prepareQuestion, ranking, scoreQuestion } from "../js/rules.js";
+import { applyCard, buildDemo, buildGame, clampBet, maxBet, mixLimits, prepareQuestion, ranking, scoreQuestion } from "../js/rules.js";
 import { DEMO_QUESTIONS, QUESTIONS } from "../js/questions.js";
 import { SETTINGS } from "../js/config.js";
 
@@ -61,6 +61,23 @@ test("default game: 17 questions in order, then a final with one of each type", 
     "t t t t t k k k s s s b b t t t t t! k! s! b! t!");
   assert.equal(new Set(steps.map((s) => s.question.id)).size, 22);
   assert.ok(buildGame(QUESTIONS, SETTINGS.mix, 3).every((s) => s.type !== "suara"));
+});
+
+test("taruhan borrows trivia questions without asking anything twice", () => {
+  const asked = new Set();
+  for (let i = 0; i < 200; i++) {
+    const steps = buildGame(QUESTIONS, SETTINGS.mix, 6);
+    assert.equal(new Set(steps.map((s) => s.question.id)).size, 22);
+    for (const s of steps) {
+      assert.equal(s.question.type, s.type);
+      if (s.type === "taruhan") asked.add(s.question.id);
+    }
+  }
+  assert.ok(asked.size > 40, `only ${asked.size} different taruhan questions`);
+  // Even the biggest mix the editor allows never runs out.
+  const most = buildGame(QUESTIONS, { ...mixLimits(QUESTIONS, true), final: true }, 6);
+  assert.ok(most.every((s) => s.question));
+  assert.equal(new Set(most.map((s) => s.question.id)).size, QUESTIONS.length);
 });
 
 test("the demo is always the same and shows every round type", () => {
