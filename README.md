@@ -81,6 +81,6 @@ and installs nothing.
 1. Local demo with fake players: done
 2. Real rooms with Firebase: live at <https://fafadlian.github.io/cerdas-cemas/>
 3. Optional TV or laptop screen: done
-4. More questions: 149 in the bank
+4. More questions: 154 in the bank
 
 Project rules and scoring details are in [CLAUDE.md](CLAUDE.md).
