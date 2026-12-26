@@ -55,6 +55,11 @@ code. It only watches: it isn't the host, doesn't take one of the 10 places and
 never shows an answer before the reveal. The host's phone still runs the game,
 so the big screen can join, refresh or drop out at any time.
 
+The TV plays the sound for the whole room: music in the waiting room and while
+people answer, a drumroll before each answer, and a fanfare for the winner.
+Phones stay quiet while it is connected. After a refresh, click the page once,
+because browsers block sound until then.
+
 ## Where things are
 
 | File | What it does |
@@ -70,6 +75,7 @@ so the big screen can join, refresh or drop out at any time.
 | `js/bots.js` | The five fake players. |
 | `js/screens.js`, `js/ruler.js` | What each screen looks like. |
 | `js/tv.js` | The optional TV or laptop screen. |
+| `js/sound.js` | All sounds and music, made in the browser, so no sound files. |
 | `js/main.js` | Connects everything and handles taps. |
 | `js/vendor/qrcode.mjs` | Draws the QR code (MIT, by Kazuhiko Arase). |
 

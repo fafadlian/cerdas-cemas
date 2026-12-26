@@ -6,7 +6,7 @@
 //   state               the shared room, written by the host (JSON text)
 //   private             the host's own notes, answers included (JSON text)
 //   members/UID         {name, joinedAt}, written by each player
-//   online/UID          true while that phone is connected
+//   online/UID          true while that phone or TV is connected
 //   answers/STEP/UID    {value, at}, written once by each player
 //
 // state and private are JSON text because the database drops nulls and empty
@@ -91,7 +91,10 @@ export async function openRoom(code, { viewer = false } = {}) {
     const [state, mine] = await Promise.all([db.get(at("state")), db.get(at("private"))]);
     if (state.exists() && mine.exists()) resume = { room: JSON.parse(state.val()), mine: JSON.parse(mine.val()) };
   }
-  const member = viewer ? null : await db.get(at(`members/${uid}`));
+  const member = await db.get(at(`members/${uid}`));
+  // A TV marks itself connected too, so the host knows it is there. Not when a
+  // player uses the same browser: they would share one mark.
+  const marks = !viewer || !member.exists();
   let lastMine = "";
   let left = false;
 
@@ -125,7 +128,7 @@ export async function openRoom(code, { viewer = false } = {}) {
     /** fn(true or false) as this phone gains or loses its connection. */
     watchConnection: (fn) => watch(db.ref(base, ".info/connected"), async (yes) => {
       fn(Boolean(yes));
-      if (!yes || left || viewer) return;
+      if (!yes || left || !marks) return;
       // Asks the server to clear the mark by itself if this phone drops off.
       await db.onDisconnect(at(`online/${uid}`)).remove();
       if (!left) await db.set(at(`online/${uid}`), true);
@@ -134,11 +137,12 @@ export async function openRoom(code, { viewer = false } = {}) {
     async leave() {
       left = true;
       stops.forEach((stop) => stop());
-      if (viewer) return;
+      if (!marks) return;
       await db.onDisconnect(at(`online/${uid}`)).cancel();
+      if (viewer) return db.remove(at(`online/${uid}`));
       if (isHost) return db.remove(at(""));
       await db.update(at(""), { [`members/${uid}`]: null, [`online/${uid}`]: null });
     },
   };
-  return { store, code, uid, hostId: host, isHost, resume, joinedAs: member?.val()?.name ?? null };
+  return { store, code, uid, hostId: host, isHost, resume, joinedAs: viewer ? null : member.val()?.name ?? null };
 }

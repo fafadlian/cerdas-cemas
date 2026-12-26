@@ -148,3 +148,21 @@ test("the eleventh person doesn't get in", async () => {
   assert.ok(!room.players.p10);
   assert.equal(new Set(Object.values(room.players).map((p) => p.icon)).size, 10);
 });
+
+test("phones hear about a connected TV, and a player is never taken for one", async () => {
+  const store = createLocalStore();
+  let online, room;
+  store.watchOnline = (fn) => { online = fn; return () => {}; };
+  const host = createHost({ store, me: "me", bank: QUESTIONS });
+  store.watchRoom((r) => (room = r));
+  await store.join({ id: "me", name: "Host" });
+  await store.join({ id: "a", name: "Sari" });
+  online(new Set(["me", "a"]));
+  assert.ok(!room.tv);
+  online(new Set(["me", "a", "tv"]));
+  assert.equal(room.tv, true);
+  assert.equal(Object.keys(room.players).length, 2, "a TV is not a player");
+  online(new Set(["me", "a"]));
+  assert.equal(room.tv, false);
+  host.stop();
+});

@@ -40,6 +40,7 @@ let room = null;
 let drawn = "";      // which screen is on the page
 let lastOrder = null; // leaderboard order and scores, for the sliding rows
 let lastTick = null;
+let drumming = null; // the timer that holds back a reveal during the drumroll
 
 /** Rebuilds the page. `enter` is true when a new screen opens, not on updates. */
 function draw(enter) {
@@ -47,6 +48,7 @@ function draw(enter) {
   app.className = enter && !calm ? "enter" : "";
   if (enter) window.scrollTo(0, 0);
   if (ui.tv) tv.fit(app);
+  document.getElementById("soundhint").hidden = !(ui.tv && room && !sound.isReady());
   paintClock();
 }
 
@@ -68,15 +70,53 @@ function onRoom(next) {
     return;
   }
   drawn = key;
+  clearTimeout(drumming);
+  drumming = null;
+  // With a TV, every screen waits for its drumroll before showing the answer.
+  if (room.phase === "reveal" && room.tv && before) {
+    drumming = setTimeout(() => { drumming = null; show(before); }, sound.ROLL_MS);
+    if (ui.tv) { sound.music(null, { fade: 0.1 }); sound.drumroll(); }
+    return;
+  }
+  show(before);
+}
+
+/** Opens the screen for the room's new phase, with its sounds. */
+function show(before) {
   lastTick = null;
   if (room.phase === "question") ui.typed = "";
   if (room.phase === "bet" && !ui.tv) setBet(30);
   if (room.phase === "lobby") ui.sent = {};
   if (room.phase === "intro" && room.index === 0) lastOrder = null;
   draw(true);
-  if (room.phase === "intro") sound.bell(room.round.final ? 2 : 1);
-  if (room.phase === "podium" && before !== "podium") sound.bell(3);
   if (room.phase === "board") slideRows();
+  if (ui.tv) {
+    if (room.phase === "intro") sound.bell(room.round.final ? 2 : 1);
+    if (room.phase === "reveal" && before) sound.tada();
+    if (room.phase === "podium" && before) sound.fanfare();
+    playMusic(before);
+  } else if (!room.tv) {
+    // A connected TV makes the noise for the whole room, so phones stay quiet.
+    if (room.phase === "intro") sound.bell(room.round.final ? 2 : 1);
+    if (room.phase === "podium" && before !== "podium") sound.bell(3);
+  }
+}
+
+/** The loop that belongs to this moment. Only the TV plays music. */
+function playMusic(before) {
+  if (!ui.tv || !room) return;
+  const thinking = ["card", "bet", "blind", "question"].includes(room.phase);
+  const resting = ["lobby", "podium"].includes(room.phase);
+  // On the podium the music waits for the fanfare to finish.
+  sound.music(thinking ? "tense" : resting ? "lobby" : null, { delay: room.phase === "podium" && before ? 3.6 : 0 });
+}
+
+/** Turns the TV's sound on. Browsers may insist on a click first. */
+async function wakeSound() {
+  await sound.unlock();
+  if (!sound.isReady() || drumming) return;
+  document.getElementById("soundhint").hidden = true;
+  playMusic();
 }
 
 /** After a refresh: fetches what this player already sent for this question. */
@@ -99,7 +139,7 @@ function setBet(at) {
 }
 
 function send(value) {
-  if (ui.sent[room.stepId] !== undefined) return;
+  if (drumming || ui.sent[room.stepId] !== undefined) return;
   ui.sent[room.stepId] = value;
   store.submit(room.stepId, ui.me, value).catch((e) => console.warn("answer not accepted", e.code));
   draw(false);
@@ -117,7 +157,7 @@ function pressKey(key) {
 
 function paintClock() {
   const clock = document.getElementById("clock");
-  if (!clock || !room) return;
+  if (!clock || !room || drumming) return;
   const total = room.endsAt - room.startedAt;
   const left = Math.max(0, room.endsAt - store.now());
   const secs = Math.ceil(left / 1000);
@@ -125,7 +165,7 @@ function paintClock() {
   const lit = Math.ceil((left / total) * 41);
   [...clock.children].forEach((mark, i) => mark.classList.toggle("lit", i < lit));
   if (secs !== lastTick) {
-    if (secs <= 5 && secs > 0 && lastTick !== null) sound.tick();
+    if (secs <= 5 && secs > 0 && lastTick !== null && (ui.tv || !room.tv)) sound.tick();
     lastTick = secs;
   }
 }
@@ -282,6 +322,7 @@ async function enter(opened) {
   draw(true);
   store.watchConnection((ok) => { connected = ok; checkLines(); });
   if (isHost) host = createHost({ store, me: uid, ...questions, resume });
+  if (ui.tv) wakeSound(); // some browsers allow it without a click
   store.watchRoom(onRoom);
   store.watchOnline((ids) => { ui.online = ids; checkLines(); });
   stayAwake();
@@ -360,6 +401,9 @@ async function stayAwake() {
 document.addEventListener("visibilitychange", () => {
   if (session && document.visibilityState === "visible") stayAwake();
 });
+
+// On a TV any click will do, not just one on a button.
+document.addEventListener("click", () => { if (ui.tv) wakeSound(); });
 
 window.addEventListener("resize", () => { if (ui.tv && room) draw(false); });
 
