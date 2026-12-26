@@ -63,6 +63,13 @@ export function createHost({ store, me = null, bank, demo = [], rng = Math.rando
     if (Object.keys(next).join() !== Object.keys(room.players).join()) push({ players: next });
   }
 
+  /** Someone connected who isn't a member is a TV. Phones stay quiet then. */
+  function spotTv() {
+    if (!online || !Object.keys(members).length) return;
+    const tv = [...online].some((id) => !(id in members));
+    if (tv !== Boolean(room.tv)) push({ tv });
+  }
+
   // ------------------------------------------------------------------ clocks
 
   /** Opens a timed phase for `expected` and waits for them, or the clock. */
@@ -195,8 +202,8 @@ export function createHost({ store, me = null, bank, demo = [], rng = Math.rando
 
   store.updateRoom(room, mine);
   const stops = [
-    store.watchMembers((m) => { members = m; admit(); }),
-    store.watchOnline((ids) => { online = ids; admit(); recheck(); }),
+    store.watchMembers((m) => { members = m; admit(); spotTv(); }),
+    store.watchOnline((ids) => { online = ids; admit(); recheck(); spotTv(); }),
   ];
   if (TIMED.includes(room.phase)) listen();
 

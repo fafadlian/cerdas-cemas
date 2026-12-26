@@ -12,7 +12,8 @@
 //   submit(stepId, playerId, val)  a player's own answer, bet or card choice;
 //                                  the first one counts
 //   myAnswer(stepId, playerId)     what this player already sent, or undefined
-//   watchOnline(fn) -> stop()      fn(Set of connected ids)
+//   watchOnline(fn) -> stop()      fn(Set of connected ids); an id
+//                                  that is no member is a TV
 // Host only:
 //   watchMembers(fn) -> stop()     fn({playerId: {name, joinedAt}})
 //   watchAnswers(stepId, fn)       fn({playerId: {value, at}})

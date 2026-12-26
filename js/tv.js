@@ -126,7 +126,7 @@ export function cards(room) {
 
 export function board(room) {
   const list = ranking(people(room));
-  return page(`<div class="tvbar"><h1>Papan skor</h1><span class="muted">${room.demo ? "Demo, setelah" : "Setelah"} soal ${room.index + 1} dari ${room.total}</span></div>
+  return page(`<div class="tvbar"><h1>Papan skor</h1><span class="links"><span class="muted">${room.demo ? "Demo, setelah" : "Setelah"} soal ${room.index + 1} dari ${room.total}</span>${muteButton()}</span></div>
     <ol class="board" style="--n:${Math.max(6, list.length)}">${list.map((p) => `<li data-id="${esc(p.id)}"><b>${p.place}</b>${icon(p.icon)}<span class="grow with-icon">${esc(p.name)}${p.card ? icon("kartu") : ""}</span><b class="score" data-score="${p.score}">${fmt(p.score)}</b></li>`).join("")}</ol>`, "navy");
 }
 
