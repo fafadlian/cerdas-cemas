@@ -7,7 +7,9 @@
 //                       {pemain} in `text` becomes a random player's name
 //           "buta"    : like trivia, but people pick an answer before they
 //                       see `text`, so make the options intriguing on their own
-//           "taruhan" : like trivia, but players bet on `category` first
+//           "taruhan" : like trivia, but players bet on `category` first.
+//                       Taruhan also borrows random trivia questions, so
+//                       this type is only for ones you want kept for betting
 // fact      one short line shown at the reveal
 // source    where the fact was checked, and the year of that source or data
 
