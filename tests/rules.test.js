@@ -63,17 +63,19 @@ test("default game: 17 questions in order, then a final with one of each type", 
   assert.ok(buildGame(QUESTIONS, SETTINGS.mix, 3).every((s) => s.type !== "suara"));
 });
 
-test("taruhan borrows trivia questions without asking anything twice", () => {
-  const asked = new Set();
+test("tebak buta and taruhan borrow trivia questions without asking anything twice", () => {
+  const asked = { buta: new Set(), taruhan: new Set() };
   for (let i = 0; i < 200; i++) {
     const steps = buildGame(QUESTIONS, SETTINGS.mix, 6);
     assert.equal(new Set(steps.map((s) => s.question.id)).size, 22);
     for (const s of steps) {
       assert.equal(s.question.type, s.type);
-      if (s.type === "taruhan") asked.add(s.question.id);
+      asked[s.type]?.add(s.question.id);
     }
   }
-  assert.ok(asked.size > 40, `only ${asked.size} different taruhan questions`);
+  for (const [type, ids] of Object.entries(asked)) {
+    assert.ok(ids.size > 40, `only ${ids.size} different ${type} questions`);
+  }
   // Even the biggest mix the editor allows never runs out.
   const most = buildGame(QUESTIONS, { ...mixLimits(QUESTIONS, true), final: true }, 6);
   assert.ok(most.every((s) => s.question));
