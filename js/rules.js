@@ -17,14 +17,18 @@ export function shuffle(list, rng = Math.random) {
 
 const countType = (bank, type) => bank.filter((q) => q.type === type).length;
 
-/** Taruhan borrows some trivia questions, so its own few don't repeat every game. */
-const lentTrivia = (bank) => Math.min(10, Math.floor(countType(bank, "trivia") / 4));
+/** These rounds borrow trivia questions, so their own few don't repeat every game. */
+const BORROWERS = ["buta", "taruhan"];
+
+/** How many trivia questions each borrowing round gets per game. */
+const lentTrivia = (bank) => Math.min(10, Math.floor(countType(bank, "trivia") / 8));
 
 /** How many of each type can still be picked once the final has taken its share. */
 export function mixLimits(bank, final) {
   const reserve = final ? 1 : 0;
   const lent = lentTrivia(bank);
-  const extra = { trivia: -lent, taruhan: lent };
+  const extra = { trivia: -lent * BORROWERS.length };
+  for (const t of BORROWERS) extra[t] = lent;
   return Object.fromEntries(
     TYPES.map((t) => [t, Math.max(0, countType(bank, t) + (extra[t] ?? 0) - reserve)]),
   );
@@ -43,8 +47,10 @@ export function buildGame(bank, mix, playerCount, rng = Math.random, settings = 
     pile[t] = shuffle(bank.filter((q) => q.type === t), rng);
   }
   // Lent questions leave the trivia pile, so nothing is asked twice in a game.
-  const lent = pile.trivia.splice(0, lentTrivia(bank)).map((q) => ({ ...q, type: "taruhan" }));
-  pile.taruhan = shuffle([...pile.taruhan, ...lent], rng);
+  for (const type of BORROWERS) {
+    const lent = pile.trivia.splice(0, lentTrivia(bank)).map((q) => ({ ...q, type }));
+    pile[type] = shuffle([...pile[type], ...lent], rng);
+  }
 
   const firstTrivia = Math.ceil(count("trivia") * settings.triviaFirstShare);
   const blocks = [

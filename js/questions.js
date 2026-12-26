@@ -6,7 +6,8 @@
 //                       `players: true` to let people vote for each other.
 //                       {pemain} in `text` becomes a random player's name
 //           "buta"    : like trivia, but people pick an answer before they
-//                       see `text`, so make the options intriguing on their own
+//                       see `text`, so make the options intriguing on their own.
+//                       Tebak Buta also borrows random trivia questions
 //           "taruhan" : like trivia, but players bet on `category` first.
 //                       Taruhan also borrows random trivia questions, so
 //                       this type is only for ones you want kept for betting
